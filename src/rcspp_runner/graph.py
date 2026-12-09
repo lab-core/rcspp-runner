@@ -37,6 +37,18 @@ def ng_neighborhoods(instance: Instance, ng_size: int) -> dict[int, set[int]]:
     return neighborhoods
 
 
+def starting_costs(instance: Instance, graph: ResourceGraph) -> list[float]:
+    """The cost of each customer's starting route, depot to customer and back: its two arcs' costs in `graph`, so that
+    it costs what a route found by pricing would. Each route is assumed feasible: the customer's demand within the
+    capacity, the customer reached before its window closes, and the depot again before it closes. Every instance in
+    ``instances/`` meets this; nothing checks it."""
+    end = get_sink(instance)
+    return [
+        graph.get_arcs(0, customer.number)[0].cost + graph.get_arcs(customer.number, end)[0].cost
+        for customer in instance.customers[1:]
+    ]
+
+
 def pricing_graph(instance: Instance, ng_size: int = 0) -> ResourceGraph:
     """A route is a path from the depot (node 0) to the sink, through customers 1 to n.
 
