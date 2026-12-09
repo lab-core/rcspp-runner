@@ -35,6 +35,12 @@ submodule only, `external/rcspp-2` by default: `--lfs 1` chooses the other. `--r
 Use `bin` instead of `Scripts` on Linux and macOS. Commits follow
 [Conventional Commits](https://www.conventionalcommits.org/).
 
+## Contributing
+
+The repository is maintained by the lab's maintainers only: nobody else can push. Issues are welcome for bugs and
+requests. A pull request from a fork is read, but not expected. Vulnerabilities go through the private channel in
+[SECURITY.md](SECURITY.md).
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE).
