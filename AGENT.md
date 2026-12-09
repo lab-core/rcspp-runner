@@ -6,9 +6,9 @@ and working style of its owner. `CLAUDE.md` points here.
 ## What the repository is
 
 One YAML-driven runner for rcspp column generation runs. One YAML file describes exactly one run, and the runner
-records the metadata (rcspp commit, versions, machine, load), the result and a log. It is a runner, not a comparison
-tool: it runs one file in the environment it is started from. Two versions of rcspp are installed side by side so that
-the same file can run on either without a rebuild in between; comparing the runs is the reader's job.
+records the metadata (rcspp commit, versions, machine, load), the result and a log. It is a runner: it runs one file
+in the environment it is started from and reads nothing back. Two versions of rcspp are installed side by side so that
+the same file can run on either without a rebuild in between.
 
 The runner is pure Python. rcspp itself is compiled (pybind11, C++23, CMake) and lives in two git submodules:
 
@@ -25,20 +25,22 @@ it never imports rcspp by path. `.venv-2` also holds the development tools and i
 
 ```text
 src/rcspp_runner/     the runner package (src layout)
+studies/              the study files (committed); `points/` holds their generated run files (ignored)
 tests/                pytest suite
 scripts/              setup_venvs.py builds both environments from a fresh clone
 external/             the two rcspp submodules; never edited, never formatted
 .vscode/              editor settings, shared
 ```
 
-Run folders and results stay out of git (see `.gitignore`): the repository is public, and a run records the hostname
-and the load of the machine.
+Run folders and generated points stay out of git (see `.gitignore`): the repository is public, and a run records the
+hostname and the load of the machine.
 
 ## Commands
 
 ```sh
 py -3.14 scripts/setup_venvs.py        # both environments; --recreate rebuilds, --lfs 1 pulls the instances of rcspp-1
 .venv-1/Scripts/python -m rcspp_runner run FILE   # one run, with the rcspp of that environment (.venv-2 too)
+.venv-2/Scripts/python -m rcspp_runner study FILE # the run files of a study, into points/<study>/
 .venv-2/Scripts/python -m pytest       # tests (bin/python on Linux and macOS)
 .venv-2/Scripts/pre-commit run --all-files
 .venv-2/Scripts/pyright               # not a hook, but keep it clean

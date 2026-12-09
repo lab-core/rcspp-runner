@@ -6,7 +6,7 @@ exactly one run. The runner records the metadata (rcspp commit, versions, machin
 The runner runs one file in the environment it is started from. Two versions of rcspp are git submodules,
 `external/rcspp-1` and `external/rcspp-2`, each built into its own virtual environment, `.venv-1` and `.venv-2`, so
 that the same file can run on either version without a rebuild in between: the interpreter you start decides which.
-What to do with the runs, comparing two versions for one, is up to whoever reads the run folders.
+The runner only writes the run folders; what is done with them is up to whoever reads them.
 
 ## Running
 
@@ -20,7 +20,18 @@ The interpreter decides which rcspp runs. Each run writes a folder in `runs/` (i
 `result.json` comes last: a folder that has one holds a run that finished. The exit code is 0 for a finished run, 1 for
 a crash or an interrupt, and 2 for a run this rcspp cannot honour or a file that is not a run.
 
-The runner is not finished: the generator of a study's files is next.
+## Studies
+
+A study is a base run and a few axes, and its points are the combinations. `studies/<study>.yaml` says them (see
+`studies/ng-and-pricing.yaml`); the generator writes one run file for each point into `points/<study>/` (ignored by git:
+it is derived), named after the values of the axes:
+
+```sh
+.venv-2/Scripts/python -m rcspp_runner study studies/ng-and-pricing.yaml
+```
+
+It runs nothing, and it refuses a folder that exists, so a regenerated study never keeps points that left it. Run each
+file with the interpreter of the environment whose rcspp is meant, as above.
 
 ## Setup
 

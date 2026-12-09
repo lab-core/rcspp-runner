@@ -4,7 +4,7 @@
 """The driver for rcspp's column generation over a ``MasterProblem``: the older API, with ``ColumnGeneration(master,
 params)`` and starting columns given to the master.
 
-The master is the same model as the other driver's: one ``= 1`` row per customer, row ``i - 1`` for customer ``i``,
+The master is the same model as the ``model`` driver's: one ``= 1`` row per customer, row ``i - 1`` for customer ``i``,
 built in a ``highspy`` or ``gurobipy`` model that a master solver wraps, and one starting route per customer (depot,
 customer, depot) added to the ``MasterProblem``, columns 0 to n - 1. The names only this API has are reached through
 the module object, typed ``Any``: the editor's type checker runs in the environment of the newer API, where they do not
@@ -114,7 +114,7 @@ def iteration_line(info: Any, groups: tuple[str, ...]) -> dict[str, Any]:
 
 def used_columns(master: Any, solver: Any) -> list[dict[str, Any]]:
     """The columns with a value in the solver's last solution, starting routes first; a route's rows from its path, as
-    the other driver gives them."""
+    the ``model`` driver gives them."""
     columns = master.columns
     values = solver.primal(importlib.import_module("numpy").array([column.id for column in columns], "uint64"))
     used: list[dict[str, Any]] = []

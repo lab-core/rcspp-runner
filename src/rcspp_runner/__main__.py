@@ -11,6 +11,7 @@ from pathlib import Path
 from rcspp_runner.run import EXIT_CODES, run_file
 from rcspp_runner.spec import SpecError
 from rcspp_runner.stamp import StampError, write_stamp
+from rcspp_runner.study import StudyError, write_points
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -22,6 +23,8 @@ def main(argv: list[str] | None = None) -> int:
     stamp.add_argument("submodule", type=Path, help="the git tree of rcspp, e.g. external/rcspp-1")
     run = commands.add_parser("run", help="run a file with this environment's rcspp, in a new folder of runs/")
     run.add_argument("file", type=Path, help="the YAML file of one run")
+    study = commands.add_parser("study", help="write the run files of a study into points/<study>/")
+    study.add_argument("file", type=Path, help="the YAML file of the study")
     args = parser.parse_args(argv)
 
     if args.command == "stamp":
@@ -37,6 +40,18 @@ def main(argv: list[str] | None = None) -> int:
 
         print(f"{outcome}: {folder}")
         return EXIT_CODES[outcome]
+
+    if args.command == "study":
+        try:
+            points = write_points(args.file)
+        except StudyError as error:
+            print(f"error: {error}", file=sys.stderr)
+            return EXIT_CODES["refused"]
+
+        print(f"{len(points)} points in {points[0].parent}")
+
+        for point in points:
+            print(f"  {point.stem}")
 
     return 0
 

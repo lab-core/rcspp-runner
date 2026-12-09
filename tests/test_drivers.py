@@ -3,9 +3,10 @@
 #  SPDX-License-Identifier: MIT
 """The two drivers, each run by the interpreter of its own environment, on the same spec.
 
-They must give the same kinds of data (the fields of result.json, the iteration lines, the solution) and, on this
-instance, the same loop: the same iterations and LP values. If a later version of rcspp parts from the older one here,
-this test says so; whether that is a fault is for the owner to judge.
+Both must give the same kinds of data (the fields of result.json, the iteration lines, the solution), and a name must
+keep its meaning from one driver to the other. On this instance the loop is also the same: the same iterations and LP
+values. If a version of rcspp parts from that here, this test says so; whether that is a fault is for the owner to
+judge.
 """
 
 import json
