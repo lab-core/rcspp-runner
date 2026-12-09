@@ -1,0 +1,13 @@
+{
+  // Offered on opening the folder. Each one reads the configuration the pre-commit hooks use.
+  "recommendations": [
+    "ms-python.python",
+    "ms-python.vscode-pylance",
+    "ms-python.black-formatter",
+    "ms-python.isort",
+    "ms-python.flake8",
+    "davidanson.vscode-markdownlint",
+    "tamasfe.even-better-toml",
+    "redhat.vscode-yaml"
+  ]
+}

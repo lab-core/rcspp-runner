@@ -1,0 +1,11 @@
+# Text is stored with LF, and checked out with LF on every platform: eol=lf overrides each
+# contributor's core.autocrlf, so the hooks see the same bytes everywhere.
+* text=auto eol=lf
+
+# cmd.exe misreads labels in a batch file with LF endings.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+*.png binary
+*.jpg binary
+*.pdf binary

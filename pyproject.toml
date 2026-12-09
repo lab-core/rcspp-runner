@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools >= 77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rcspp-runner"
+version = "0.0.1"
+description = "A YAML-driven runner for rcspp column generation runs."
+readme = "README.md"
+requires-python = ">=3.14"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+  { name = "Laboratory for Combinatorial Optimization in Real-time Environment" },
+]
+# rcspp is not a dependency: each virtual environment holds the rcspp of one submodule, built by
+# scripts/setup_venvs.py, and the runner imports whichever one it runs in.
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+  "pre-commit>=4.5.1",
+  # Exact, and equal to the hook revisions in .pre-commit-config.yaml: with a floor, the editor's
+  # black and the hook's black drift apart and disagree about formatting. Bump both by hand.
+  "black==26.10.1",
+  "flake8==7.4.1",
+  "isort==9.0.2",
+  "pytest>=8",
+  # Not a pre-commit hook; run by hand: pyright
+  "pyright==1.1.414",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.black]
+line-length = 120
+target-version = ["py314"]
+
+[tool.isort]
+profile = "black"
+# The black profile sets line_length to 88, which disagrees with black's own 120.
+line_length = 120
+known_first_party = ["rcspp_runner"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "--import-mode=importlib"
+
+[tool.pyright]
+include = ["src", "tests", "scripts"]
+pythonVersion = "3.14"
+venvPath = "."
+venv = ".venv-2"
+typeCheckingMode = "standard"

@@ -1,0 +1,31 @@
+# Virtual environments, built by scripts/setup_venvs.py.
+.venv/
+.venv-*/
+
+# Runs and their results. The repository is public, and a run records the hostname and the load of
+# the machine: none of it is committed. A small reference example, if one is wanted, is added with
+# `git add -f`.
+/runs/
+/results/
+output/
+*.log
+
+# Anything that is one person's alone.
+/local/
+
+# Python bytecode and build artefacts.
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Tool caches.
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# OS noise.
+.DS_Store
+Thumbs.db
