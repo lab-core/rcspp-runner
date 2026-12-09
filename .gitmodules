@@ -1,0 +1,6 @@
+[submodule "external/rcspp-1"]
+	path = external/rcspp-1
+	url = https://github.com/lab-core/rcspp.git
+[submodule "external/rcspp-2"]
+	path = external/rcspp-2
+	url = https://github.com/lab-core/rcspp.git
