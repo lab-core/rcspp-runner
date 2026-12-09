@@ -1,0 +1,38 @@
+name: Pre-commit
+
+# Not a required check: only the maintainers push, straight to main, so this reports and does not block.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to the same pull request cancels the run in progress. A push to main gets a group of its
+# own, so it never cancels.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pre-commit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      # The submodules are not checked out: the hooks skip external/ anyway.
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install pre-commit
+        run: python -m pip install pre-commit
+
+      # Every file, on a push and on a pull request alike: the repository is small.
+      - name: Run the hooks
+        run: pre-commit run --all-files --show-diff-on-failure
