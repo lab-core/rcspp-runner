@@ -34,13 +34,16 @@ def test_a_run_ends_optimal_with_its_lines(solomon_5):
     assert result["lower_bound"] is None
     assert result["artificial_columns"] == 0
     assert result["master_seconds"] is None
+    assert result["pricing_seconds"] is None
+    assert result["pricer_call_seconds"] > 0
+    assert result["master_and_add_seconds"] > 0
     assert result["integer_status"] is None
     assert result["gap"] is None
     assert result["solve_seconds"] > 0
     assert [line["iteration"] for line in lines] == list(range(1, len(lines) + 1))
     assert lines[-1]["new_columns"] == 0
     assert lines[-1]["objective"] == pytest.approx(result["objective"])
-    assert lines[-1]["total_columns"] == result["columns"]
+    assert lines[-1]["total_columns"] == result["columns"] + 5
     assert set(lines[0]) == {"iteration", "objective", "lower_bound", "new_columns", "total_columns", "elapsed_seconds"}
 
 

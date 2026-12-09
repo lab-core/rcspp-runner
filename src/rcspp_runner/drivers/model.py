@@ -11,11 +11,9 @@ for customer ``i``, and one starting route per customer (depot, customer, depot)
 import importlib
 import math
 import time
-from collections import Counter
 from collections.abc import Callable
 from typing import Any
 
-from rcspp._core.graph import AlgorithmParams
 from rcspp.column_generation import (
     ColumnGeneration,
     ColumnGenerationParams,
@@ -24,15 +22,13 @@ from rcspp.column_generation import (
     IterationInfo,
     PricingStage,
 )
-from rcspp.graph import ALGORITHMS, ResourceGraph
+from rcspp.graph import ResourceGraph
 
+from rcspp_runner.drivers.common import ZERO, add_cover_rows, engine_stages, new_model, route_rows
 from rcspp_runner.graph import get_sink, starting_costs
 from rcspp_runner.instance import Instance
-from rcspp_runner.result import RunError, new_result, relative_gap
+from rcspp_runner.result import new_result, relative_gap
 from rcspp_runner.spec import MasterSpec, Spec
-
-#: The largest value a column has and still counts as unused: a solver's zero can be a rounding error away from it.
-ZERO = 1e-9
 
 #: The statuses after which the model holds the last LP's solution.
 LP_READABLE = (
@@ -46,48 +42,14 @@ LP_READABLE = (
 # MARK: The master
 
 
-def new_model(master: MasterSpec) -> Any:
-    """An empty ``highspy`` or ``gurobipy`` model, silent, with the spec's threads and options."""
-    if master.solver == "highspy":
-        highspy = importlib.import_module("highspy")
-        model = highspy.Highs()
-        model.setOptionValue("output_flag", False)
-        model.setOptionValue("threads", master.threads)
-
-        for name, value in master.options.items():
-            if model.setOptionValue(name, value) == highspy.HighsStatus.kError:
-                raise RunError(f"master.options.{name}: HiGHS refuses {value!r}")
-
-        return model
-
-    try:
-        gurobipy = importlib.import_module("gurobipy")
-    except ImportError as error:
-        raise RunError("master.solver: gurobipy is not installed in this environment") from error
-
-    model = gurobipy.Model()
-    model.Params.OutputFlag = 0
-    model.Params.Threads = master.threads
-
-    for name, value in master.options.items():
-        try:
-            model.setParam(name, value)
-        except (gurobipy.GurobiError, TypeError) as error:
-            raise RunError(f"master.options.{name}: Gurobi refuses {value!r}: {error}") from error
-
-    return model
-
-
 def master_model(master: MasterSpec, instance: Instance, graph: ResourceGraph) -> Any:
     """The model: a row ``= 1`` per customer and a starting route per customer."""
     model = new_model(master)
     costs = starting_costs(instance, graph)
+    add_cover_rows(model, len(costs))
 
     if master.solver == "highspy":
         highspy = importlib.import_module("highspy")
-
-        for _ in costs:
-            model.addRow(1.0, 1.0, 0, [], [])
 
         for row, cost in enumerate(costs):
             model.addCol(cost, 0.0, highspy.kHighsInf, 1, [row], [1.0])
@@ -95,11 +57,6 @@ def master_model(master: MasterSpec, instance: Instance, graph: ResourceGraph) -
         return model
 
     gurobipy = importlib.import_module("gurobipy")
-
-    for _ in costs:
-        model.addLConstr(gurobipy.LinExpr(), gurobipy.GRB.EQUAL, 1.0)
-
-    model.update()
     rows = model.getConstrs()
 
     for row, cost in enumerate(costs):
@@ -121,55 +78,37 @@ def model_values(model: Any) -> list[float]:
 
 
 def graph_pricer(spec: Spec, graph: ResourceGraph) -> GraphPricer:
-    """The pricer of the spec's stages: each stage's ``direction`` goes to the stage, every other key is a field of the
-    engine's ``AlgorithmParams``."""
-    stages: list[PricingStage] = []
-
-    for position, stage in enumerate(spec.pricing.stages):
-        where = f"pricing.stages[{position}]"
-        params = AlgorithmParams()
-        direction = None
-
-        if stage.algorithm not in ALGORITHMS:
-            raise RunError(f"{where}.algorithm: {stage.algorithm!r} is not one of {', '.join(ALGORITHMS)}")
-
-        for name, value in stage.params.items():
-            if name == "direction":
-                direction = value
-            elif not hasattr(params, name):
-                raise RunError(f"{where}.{name}: not a field of AlgorithmParams")
-            else:
-                try:
-                    setattr(params, name, value)
-                except (AttributeError, TypeError) as error:
-                    raise RunError(f"{where}.{name}: the engine refuses {value!r}: {error}") from error
-
-        stages.append(PricingStage(algorithm=stage.algorithm, params=params, direction=direction))
-
+    """The pricer of the spec's stages."""
+    stages = [
+        PricingStage(algorithm=name, params=params, direction=direction)
+        for name, params, direction in engine_stages(spec)
+    ]
     return GraphPricer(graph, stages)
 
 
 # MARK: The iteration lines
 
 
-def iteration_line(info: IterationInfo, groups: tuple[str, ...]) -> dict[str, Any]:
+def iteration_line(info: IterationInfo, groups: tuple[str, ...], starting: int) -> dict[str, Any]:
     """One line of ``iterations.jsonl``: the core fields, and the groups asked for. A field this version has no value
-    for is None."""
+    for is None. ``total_columns`` counts the master's columns, the `starting` ones the model began with included, as
+    the older API's does."""
     line: dict[str, Any] = {
         "iteration": info.iteration,
         "objective": info.objective,
         "lower_bound": None,
         "new_columns": info.new_columns,
-        "total_columns": info.total_columns,
+        "total_columns": info.total_columns + starting,
         "elapsed_seconds": info.elapsed_seconds,
     }
 
     if "times" in groups:
         line["relaxation_seconds"] = None
-        line["pricing_seconds"] = info.pricing_seconds
+        line["pricing_seconds"] = None
         line["search_seconds"] = sum(stage.seconds for pricer in info.pricers for stage in pricer.stages)
         line["column_add_seconds"] = None
         line["master_and_add_seconds"] = info.master_seconds
+        line["pricer_call_seconds"] = info.pricing_seconds
 
     if "pricers" in groups:
         line["pricers"] = [
@@ -214,14 +153,13 @@ def used_columns(model: Any, cg: ColumnGeneration, instance: Instance, graph: Re
         if abs(values[identifier]) <= ZERO:
             continue
 
-        visits = sorted(Counter(path[1:-1]).items())
         used.append(
             {
                 "id": identifier,
                 "value": values[identifier],
                 "cost": cost,
                 "path": path,
-                "rows": [[customer - 1, float(count)] for customer, count in visits],
+                "rows": route_rows(path),
             }
         )
 
@@ -246,7 +184,7 @@ def run(spec: Spec, instance: Instance, graph: ResourceGraph, emit: Callable[[di
         seen["search_seconds"] += sum(stage.seconds for pricer in info.pricers for stage in pricer.stages)
 
         if record.iterations is not None:
-            emit(iteration_line(info, record.iterations))
+            emit(iteration_line(info, record.iterations, len(instance.customers) - 1))
 
     hooked = record.iterations is not None or record.solution
     params = ColumnGenerationParams(
@@ -273,7 +211,7 @@ def run(spec: Spec, instance: Instance, graph: ResourceGraph, emit: Callable[[di
         columns=statistics.generated_columns,
         artificial_columns=0,
         master_and_add_seconds=statistics.master_seconds,
-        pricing_seconds=statistics.pricing_seconds,
+        pricer_call_seconds=statistics.pricing_seconds,
         search_seconds=seen["search_seconds"] if hooked else None,
         other_seconds=solve_seconds - statistics.master_seconds - statistics.pricing_seconds,
         solve_seconds=solve_seconds,

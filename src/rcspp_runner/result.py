@@ -18,12 +18,15 @@ RESULT_FIELDS = (
     "iterations",
     "columns",
     "artificial_columns",
-    # Where the loop's time went: the LP solves alone, the columns added alone, the two together (what rcspp-2 can
-    # tell), the pricers' calls, the engine's searches inside them, and what is left of the loop's own seconds.
+    # Where the loop's time went. The old fields: the LP solves alone, the columns added alone, the pricing (the
+    # pricers' calls and the columns added), the engine's searches, what is left of the loop's own seconds, and the
+    # loop's without the LP and the search. The two new ones, which every version can give: the LP solves and the
+    # columns added together, and the pricers' calls alone. A version that cannot give an old field leaves it None.
     "master_seconds",
     "master_and_add_seconds",
     "column_add_seconds",
     "pricing_seconds",
+    "pricer_call_seconds",
     "search_seconds",
     "other_seconds",
     "overhead_seconds",

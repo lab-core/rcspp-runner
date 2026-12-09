@@ -16,3 +16,13 @@ when the integer solve ran.
 
 A driver raises :class:`rcspp_runner.result.RunError` for a spec its version cannot honour.
 """
+
+import importlib
+from types import ModuleType
+
+
+def load_driver() -> ModuleType:
+    """The driver of the rcspp this environment holds, chosen by the API it has: the older one has ``MasterProblem``."""
+    column_generation = importlib.import_module("rcspp.column_generation")
+    name = "master_problem" if hasattr(column_generation, "MasterProblem") else "model"
+    return importlib.import_module(f"rcspp_runner.drivers.{name}")

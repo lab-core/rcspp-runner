@@ -1,0 +1,110 @@
+#  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
+#  and contributors.
+#  SPDX-License-Identifier: MIT
+"""The two drivers, each run by the interpreter of its own environment, on the same spec.
+
+They must give the same kinds of data (the fields of result.json, the iteration lines, the solution) and, on this
+instance, the same loop: the same iterations and LP values. If a later version of rcspp parts from the older one here,
+this test says so; whether that is a fault is for the owner to judge.
+"""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from rcspp_runner.instance import ROOT
+from rcspp_runner.result import RESULT_FIELDS
+
+DRIVE = Path(__file__).parent / "drive.py"
+SPEC = {"solve_integer": True, "record": {"iterations": ["times", "pricers", "duals"]}}
+
+
+def interpreter(version: int) -> Path:
+    folder, name = (".venv-%d" % version, "Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+    return ROOT / folder / name
+
+
+def drive(version: int, solomon_5: Path, spec: dict) -> dict:
+    python = interpreter(version)
+
+    if not python.exists():
+        pytest.skip(f"{python} does not exist: run scripts/setup_venvs.py")
+
+    done = subprocess.run(
+        [str(python), str(DRIVE), str(solomon_5), json.dumps(spec)], capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout.splitlines()[-1])
+
+
+@pytest.fixture(scope="module")
+def runs(tmp_path_factory, solomon_5_text):
+    folder = tmp_path_factory.mktemp("instance")
+    path = folder / "C101_5.txt"
+    path.write_text(solomon_5_text, encoding="utf-8")
+    return {version: drive(version, path, SPEC) for version in (1, 2)}
+
+
+@pytest.mark.parametrize("version", [1, 2])
+def test_each_driver_gives_the_same_kinds_of_data(runs, version):
+    run = runs[version]
+    result, lines = run["result"], run["lines"]
+
+    assert list(result) == list(RESULT_FIELDS)
+    assert result["status"] == "Optimal"
+    assert result["integer_status"] == "Optimal"
+    assert result["solve_seconds"] > 0
+    assert result["pricer_call_seconds"] > 0
+    assert result["master_and_add_seconds"] > 0
+    assert [line["iteration"] for line in lines] == list(range(1, len(lines) + 1))
+    assert set(lines[0]) == {
+        "iteration",
+        "objective",
+        "lower_bound",
+        "new_columns",
+        "total_columns",
+        "elapsed_seconds",
+        "relaxation_seconds",
+        "pricing_seconds",
+        "search_seconds",
+        "column_add_seconds",
+        "master_and_add_seconds",
+        "pricer_call_seconds",
+        "pricers",
+        "duals",
+    }
+    assert lines[-1]["new_columns"] == 0
+    assert lines[-1]["total_columns"] == result["columns"] + 5
+    assert set(run["solution"]) >= {"integer"}
+
+
+def test_the_two_versions_run_the_same_loop(runs):
+    older, newer = runs[1], runs[2]
+
+    assert older["result"]["iterations"] == newer["result"]["iterations"]
+    assert older["result"]["columns"] == newer["result"]["columns"]
+    assert older["result"]["objective"] == pytest.approx(newer["result"]["objective"], rel=1e-9)
+    assert older["result"]["integer_objective"] == pytest.approx(newer["result"]["integer_objective"], rel=1e-9)
+
+    for first, second in zip(older["lines"], newer["lines"], strict=True):
+        assert first["objective"] == pytest.approx(second["objective"], rel=1e-9)
+        assert first["new_columns"] == second["new_columns"]
+        assert first["total_columns"] == second["total_columns"]
+        assert first["duals"] == pytest.approx(second["duals"], abs=1e-9)
+
+
+def test_the_old_version_gives_what_only_it_can(runs):
+    older, newer = runs[1]["result"], runs[2]["result"]
+
+    assert older["master_seconds"] is not None and newer["master_seconds"] is None
+    assert older["pricing_seconds"] is not None and newer["pricing_seconds"] is None
+    assert older["overhead_seconds"] is not None and newer["overhead_seconds"] is None
+    assert older["lower_bound"] is not None and newer["lower_bound"] is None
+
+
+def test_the_old_version_keeps_the_lp_values_after_the_integer_solve(runs):
+    assert runs[1]["solution"]["lp"]["columns"] is not None
+    assert runs[2]["solution"]["lp"]["columns"] is None

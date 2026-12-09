@@ -32,3 +32,9 @@ def solomon_5(tmp_path) -> Path:
     path = tmp_path / "C101_5.txt"
     path.write_text(SOLOMON_5, encoding="utf-8")
     return path
+
+
+@pytest.fixture(scope="session")
+def solomon_5_text() -> str:
+    """The file's content, for a fixture that outlives a test."""
+    return SOLOMON_5
