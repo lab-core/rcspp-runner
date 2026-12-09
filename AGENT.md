@@ -38,6 +38,7 @@ and the load of the machine.
 
 ```sh
 py -3.14 scripts/setup_venvs.py        # both environments; --recreate rebuilds, --lfs 1 pulls the instances of rcspp-1
+.venv-1/Scripts/python -m rcspp_runner run FILE   # one run, with the rcspp of that environment (.venv-2 too)
 .venv-2/Scripts/python -m pytest       # tests (bin/python on Linux and macOS)
 .venv-2/Scripts/pre-commit run --all-files
 .venv-2/Scripts/pyright               # not a hook, but keep it clean

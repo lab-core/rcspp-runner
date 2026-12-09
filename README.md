@@ -8,7 +8,19 @@ The runner runs one file in the environment it is started from. Two versions of 
 that the same file can run on either version without a rebuild in between: the interpreter you start decides which.
 What to do with the runs, comparing two versions for one, is up to whoever reads the run folders.
 
-The runner itself is not written yet: for now the repository holds the setup.
+## Running
+
+```sh
+.venv-1/Scripts/python -m rcspp_runner run my-run.yaml
+.venv-2/Scripts/python -m rcspp_runner run my-run.yaml
+```
+
+The interpreter decides which rcspp runs. Each run writes a folder in `runs/` (ignored by git): the file as it was,
+`metadata.json` (commit, versions, machine, load), `result.json`, the iterations, the last solution and a log.
+`result.json` comes last: a folder that has one holds a run that finished. The exit code is 0 for a finished run, 1 for
+a crash or an interrupt, and 2 for a run this rcspp cannot honour or a file that is not a run.
+
+The runner is not finished: the generator of a study's files is next.
 
 ## Setup
 

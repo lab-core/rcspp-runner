@@ -94,6 +94,8 @@ def test_no_iteration_file(tmp_path):
         ("instance: C101_25\nlimits: {timeout_s: -1}\n", "limits.timeout_s: must be at least 0"),
         ("instance: [C101_25]\n", "instance: expected str, got list"),
         ("- instance\n", "the file: expected a mapping"),
+        ("name: a/b\ninstance: C101_25\n", "name: 'a/b' must be letters"),
+        ("name: -a\ninstance: C101_25\n", "name: '-a' must be letters"),
     ],
 )
 def test_refuses_what_is_not_a_run(tmp_path, text, message):

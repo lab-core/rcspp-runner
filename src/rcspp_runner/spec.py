@@ -10,6 +10,7 @@ the wrong kind are refused, with the path of the key (``pricing.stages[1].algori
 
 import hashlib
 import json
+import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -160,6 +161,12 @@ def parse_spec(data: Any, name: str) -> Spec:
     if "instance" not in top:
         raise SpecError("instance: required")
 
+    # The name is the run folder's: letters, digits, dots, dashes and underscores.
+    label = read(top, "name", str, name, "")
+
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", label):
+        raise SpecError(f"name: {label!r} must be letters, digits, dots, dashes and underscores, not starting with one")
+
     # The blocks, each a mapping of known keys.
     graph = check_keys(read(top, "graph", dict, {}, ""), ("ng_size",), "graph")
     master = check_keys(read(top, "master", dict, {}, ""), ("solver", "threads", "options"), "master")
@@ -211,7 +218,7 @@ def parse_spec(data: Any, name: str) -> Spec:
 
     return Spec(
         instance=read(top, "instance", str, None, ""),
-        name=read(top, "name", str, name, ""),
+        name=label,
         graph=GraphSpec(ng_size=read(graph, "ng_size", int, 0, "graph", minimum=0)),
         master=MasterSpec(
             solver=solver,
