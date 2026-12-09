@@ -15,7 +15,7 @@ authors = [
 ]
 # rcspp is not a dependency: each virtual environment holds the rcspp of one submodule, built by
 # scripts/setup_venvs.py, and the runner imports whichever one it runs in.
-dependencies = []
+dependencies = ["ruamel.yaml>=0.18"]
 
 [project.optional-dependencies]
 dev = [
