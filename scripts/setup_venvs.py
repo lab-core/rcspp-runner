@@ -90,17 +90,10 @@ def main():
         run([python, "-m", "pip", "install", "-e", f"{ROOT}{extra}"])
 
         # MARK: Check
-        # rcspp does not carry its commit, so the build records it next to the environment.
-        commit = subprocess.run(
-            ["git", "rev-parse", "HEAD"], cwd=source, capture_output=True, text=True, check=True
-        ).stdout.strip()
-        describe = subprocess.run(
-            ["git", "describe", "--tags", "--always"], cwd=source, capture_output=True, text=True, check=True
-        ).stdout.strip()
-        (venv / "rcspp-commit.json").write_text(
-            json.dumps({"commit": commit, "describe": describe, "submodule": f"external/rcspp-{version}"}, indent=2)
-            + "\n"
-        )
+        # rcspp does not carry its commit, so the runner writes a stamp next to the environment: the commit, the
+        # changes since it, and a digest of the files just installed. It also checks that rcspp is the environment's.
+        run([python, "-m", "rcspp_runner", "stamp", f"external/rcspp-{version}"])
+        commit = json.loads((venv / "rcspp-commit.json").read_text())["commit"]
 
         probe = subprocess.run([str(python), "-I", "-c", PROBE], capture_output=True, text=True)
         if probe.returncode != 0:
