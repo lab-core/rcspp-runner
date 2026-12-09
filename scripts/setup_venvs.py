@@ -131,7 +131,7 @@ def main():
         print(f"{key}: only in rcspp-1: {only_first or 'nothing'}; only in rcspp-2: {only_second or 'nothing'}")
 
     if commits[1] == commits[2]:
-        print("warning: both environments report the same rcspp commit, so they do not compare two versions")
+        print("warning: both environments report the same rcspp commit, so they hold one version twice")
 
     print("\nDone. Activate one with .venv-1 or .venv-2 (Scripts/activate on Windows, bin/activate elsewhere).")
 

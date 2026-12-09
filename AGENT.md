@@ -6,17 +6,18 @@ and working style of its owner. `CLAUDE.md` points here.
 ## What the repository is
 
 One YAML-driven runner for rcspp column generation runs. One YAML file describes exactly one run, and the runner
-records the metadata (rcspp commit, versions, machine, load), the result and a log. Its first job is to run the same
-runs on two versions of rcspp and compare them, on the same machine: equal iterations and LP values.
+records the metadata (rcspp commit, versions, machine, load), the result and a log. It is a runner, not a comparison
+tool: it runs one file in the environment it is started from. Two versions of rcspp are installed side by side so that
+the same file can run on either without a rebuild in between; comparing the runs is the reader's job.
 
 The runner is pure Python. rcspp itself is compiled (pybind11, C++23, CMake) and lives in two git submodules:
 
 | Path                | Virtual environment | Role                                          |
 | ------------------- | ------------------- | --------------------------------------------- |
-| `external/rcspp-1`  | `.venv-1`           | One version of rcspp (the older, in a comparison) |
+| `external/rcspp-1`  | `.venv-1`           | One version of rcspp (the older, by convention) |
 | `external/rcspp-2`  | `.venv-2`           | Another version of rcspp (the newer)          |
 
-The names are neutral: any two versions can be compared. Each environment holds its submodule's rcspp, built and
+The names are neutral: any two versions can be installed. Each environment holds its submodule's rcspp, built and
 installed, HiGHS, and the runner. The runner imports the rcspp of the environment it runs in and records its commit;
 it never imports rcspp by path. `.venv-2` also holds the development tools and is the editor's interpreter.
 
