@@ -9,7 +9,7 @@ import importlib.util
 import pytest
 
 from rcspp_runner.config import parse_config
-from rcspp_runner.drivers.model import run
+from rcspp_runner.drivers.model_api import run
 from rcspp_runner.graph import pricing_graph
 from rcspp_runner.instance import read_solomon
 from rcspp_runner.result import RESULT_FIELDS, RunError

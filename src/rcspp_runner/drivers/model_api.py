@@ -1,7 +1,9 @@
 #  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
 #  and contributors.
 #  SPDX-License-Identifier: MIT
-"""The driver for rcspp's column generation over the user's own model: ``ColumnGeneration(model, params)``.
+"""The driver for rcspp's column generation over the user's own model: ``ColumnGeneration(model, params)``, the newer
+of the two APIs (see :mod:`rcspp_runner.drivers` for why there are two). The LP is the user's own model, given to
+rcspp as it is.
 
 The master is a ``highspy`` or ``gurobipy`` model that this driver builds: one ``= 1`` row per customer, row ``i - 1``
 for customer ``i``, and one starting route per customer (depot, customer, depot) as the model's own variables, columns
