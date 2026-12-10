@@ -1,0 +1,23 @@
+# Three Solomon instances, ng-route sizes 0 and 8, and a pricing that is the simple algorithm alone or after a tabu
+# stage, less one combination: eleven runs. Generate the run files with
+#   .venv-2/Scripts/python scripts/make_runs.py examples/matrix.yaml
+# then run each file in generated/matrix/ with the interpreter of the environment whose rcspp is wanted.
+base:
+  master: {solver: highspy, threads: 1}
+  solve_integer: true
+  record: {iterations: [times], log_frequency: 10}
+
+axes:
+  instance: [C101_25, R201_25, RC201_25]
+  graph.ng_size: [0, 8]
+  pricing:
+    exact:
+      stages: [{algorithm: simple}]
+    tabu-first:
+      stages:
+        - {algorithm: tabu, max_solutions: 20, max_iterations: 1000}
+        - {algorithm: simple}
+
+# One combination left out, by label: eleven runs.
+exclude:
+  - {instance: RC201_25, graph.ng_size: 0, pricing: tabu-first}
