@@ -4,17 +4,20 @@
 """Runs the run files of a folder, one subprocess for each run.
 
 ``python scripts/run_folder.py FOLDER [--repeats N] [--python PATH ...] [--output OUT] [--timeout SECONDS]
-[--retry-timeouts] [--retry-crashes]``. Every ``.yml`` and ``.yaml`` file of FOLDER (not its subfolders) is run N times
-with each interpreter given (``--python`` more than once, one environment each; the interpreter that runs this script
-by default), as ``PATH scripts/run_file.py FILE --round K``. The order is the rounds outermost, then the files, then
-the interpreters innermost, so the runs of one file on each version are close in time.
+[--retry-timeouts] [--retry-crashes] [--dry-run]``. Every ``.yml`` and ``.yaml`` file of FOLDER (not its subfolders) is
+run N times with each interpreter given (``--python`` more than once, one environment each; the interpreter that runs
+this script by default), as ``PATH scripts/run_file.py FILE --round K``. The order is the rounds outermost, then the
+files, then the interpreters innermost, so the runs of one file on each version are close in time.
 
 The run folders are the runner's own, in ``runs/`` or in OUT, and each round has its name,
 ``<name>-<commit>-r<k>``: a batch started again over the same OUT does what is left. A round with a ``result.json`` is
 done and is skipped; one that was interrupted, or that stopped when the batch did, is run again; one that was killed
 (``--timeout``) or that crashed is skipped unless ``--retry-timeouts`` or ``--retry-crashes`` asks for it. The folder
 of an attempt that is run again is moved to ``retried/`` in OUT. A folder whose config is not the file's (two files
-with one name) stops the batch before it runs anything, and so does a file that is not a run.
+with one name) stops the batch before it runs anything, and so does a file that is not a run, or whose instance is not
+found (a name that is no file, or a git LFS pointer that was not pulled): every such instance is listed at once.
+
+``--dry-run`` does all these checks and prints what would be run, then stops without running anything.
 
 A run that does not finish does not stop the batch: the exit code is 1 if any did not, 2 if nothing was run. A run
 still going after SECONDS is killed, for a run that hangs past its own time limit: its folder has no ``result.json``
@@ -35,6 +38,7 @@ from pathlib import Path
 from run_file import positive_int
 
 from rcspp_runner.config import ConfigError, config_digest, read_config
+from rcspp_runner.instance import find_instance
 from rcspp_runner.run import EXIT_CODES, METADATA_FILE, RESULT_FILE, RUNS, run_label, write_json
 from rcspp_runner.stamp import read_stamp
 
@@ -152,6 +156,9 @@ def make_parser() -> argparse.ArgumentParser:
         "--retry-timeouts", action="store_true", help="run again the runs that were killed by --timeout"
     )
     parser.add_argument("--retry-crashes", action="store_true", help="run again the runs that crashed")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="check everything and print what would be run, without running it"
+    )
     return parser
 
 
@@ -186,6 +193,23 @@ def main(argv: list[str] | None = None) -> int:
         except ConfigError as error:
             print(f"error: {error}", file=sys.stderr)
             return EXIT_CODES["refused"]
+
+    # So is every instance, all of them listed at once: a missing one found by the run 60 would cost hours.
+    missing = []
+
+    for instance in sorted({config.instance for config in configs.values()}):
+        try:
+            find_instance(instance)
+        except FileNotFoundError as error:
+            missing.append(str(error))
+
+    if missing:
+        print(f"error: {len(missing)} instances cannot be read:", file=sys.stderr)
+
+        for line in missing:
+            print(f"  {line}", file=sys.stderr)
+
+        return EXIT_CODES["refused"]
 
     # The runner's own option, given to each run when it is given here; the runs are looked for where they go.
     output = args.output.resolve() if args.output else RUNS
@@ -251,6 +275,12 @@ def main(argv: list[str] | None = None) -> int:
 
     for line in skipped:
         print(f"  skipped, {line}")
+
+    if args.dry_run:
+        for number, (what, *_) in enumerate(todo, 1):
+            print(f"  would run [{number}/{len(todo)}] {what}")
+
+        return 0
 
     if not todo:
         return 0

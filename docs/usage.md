@@ -112,6 +112,7 @@ order of their names, then the interpreters innermost, so the runs of one file o
 | `--timeout SECONDS`  | kills a run still going after that long (default: never)                                   |
 | `--retry-timeouts`   | runs again the runs that were killed by `--timeout`                                        |
 | `--retry-crashes`    | runs again the runs that crashed                                                           |
+| `--dry-run`          | does every check, prints what would be run, and runs nothing                               |
 
 **What is run.** Each run has its own folder, named by its file, the commit of its interpreter's rcspp and its round,
 so the batch knows before it starts what is done. It reads the commit from the stamp next to the interpreter (the
@@ -130,7 +131,11 @@ starts, then `[i/N]` for each run, then how many finished and which did not.
 
 **What stops it before anything runs** (exit code 2): no run file in the folder; an interpreter that is not found; two
 interpreters that hold the same rcspp commit (their runs would share folders); a file that is not a run; a run folder
-that holds another config than its file's (two files with one name).
+that holds another config than its file's (two files with one name); an instance that is not found (a name that is
+no file, or an LFS pointer that was not pulled: all of them are listed at once).
+
+`--dry-run` does these checks and prints the plan, then each run that would be started (`would run [3/101] ...`), and
+exits with 0: run it before a long batch, and again after a `git pull` or `git lfs pull`.
 
 **Stopping.** `Ctrl-C` ends the run in progress, which is recorded as interrupted, and stops the batch. To stop without
 losing the run in progress, create a file named `STOP` in the output folder (`touch runs/STOP`): the batch removes it

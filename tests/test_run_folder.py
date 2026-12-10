@@ -28,12 +28,25 @@ def folder(tmp_path) -> Path:
     return tmp_path
 
 
+def find_instance(value: str) -> Path:
+    """The instances of the test: every name is a file, except the names that start with ``gone`` (not found) or
+    ``pointer`` (an LFS pointer that was not pulled), so that no test reads the real ``instances/`` folders."""
+    if value.startswith("gone"):
+        raise FileNotFoundError(f"instance {value!r}: not a file")
+
+    if value.startswith("pointer"):
+        raise FileNotFoundError(f"instance {value!r}: is an LFS pointer, run `git lfs pull` there")
+
+    return Path(value)
+
+
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch) -> None:
     """The batch looks for run folders in a folder of the test when it is given no output, never the repository's own
     ``runs/``; and it knows the stamp of an interpreter of the test only, so the real environment's commit is no part of
     the folders' names (they say ``nocommit``)."""
     monkeypatch.setattr("run_folder.RUNS", tmp_path / "default-runs")
+    monkeypatch.setattr("run_folder.find_instance", find_instance)
     monkeypatch.setattr(
         "run_folder.read_stamp", lambda prefix: read_stamp(prefix) if tmp_path in prefix.parents else None
     )
@@ -287,6 +300,44 @@ def test_a_file_that_is_not_a_run_stops_the_batch_before_any_run(folder, command
     assert "b.yml" in capsys.readouterr().err
 
 
+def test_instances_that_cannot_be_read_stop_the_batch_before_any_run_and_are_all_listed(folder, commands, capsys):
+    (folder / "a.yaml").write_text("instance: gone1\n")
+    (folder / "b.yml").write_text("instance: pointer2\n")
+    (folder / "c.yaml").write_text("instance: gone1\n")
+
+    assert main([str(folder)]) == 2
+    assert commands == []
+
+    err = capsys.readouterr().err
+
+    assert "2 instances cannot be read" in err
+    assert "instance 'gone1': not a file" in err
+    assert "instance 'pointer2': is an LFS pointer" in err
+
+
+def test_a_dry_run_prints_what_would_be_run_and_runs_nothing(folder, commands, tmp_path, capsys):
+    output = tmp_path / "out"
+    leave_run(output, folder / "a.yaml", "finished")
+
+    assert main([str(folder), "--output", str(output), "--repeats", "2", "--dry-run"]) == 0
+    assert commands == []
+    assert not (output / "retried").exists()
+
+    out = capsys.readouterr().out
+
+    assert "5 to run, 1 already done, 0 skipped" in out
+    assert "would run [1/5] b.yml" in out
+    assert "would run [5/5] c.yaml" in out
+    assert "runs finished" not in out
+
+
+def test_a_dry_run_refuses_what_a_batch_would_refuse(folder, commands, capsys):
+    (folder / "a.yaml").write_text("instance: gone1\n")
+
+    assert main([str(folder), "--dry-run"]) == 2
+    assert "instance 'gone1'" in capsys.readouterr().err
+
+
 def test_the_folder_is_named_after_the_commit_the_stamp_gives(folder, commands, venvs, tmp_path):
     p1, p2 = venvs
     (tmp_path / "venv2" / "rcspp-commit.json").write_text(json.dumps({"commit": "2" * 40, "dirty": True}))
@@ -431,7 +482,7 @@ def test_the_options_default_to_one_repeat_this_interpreter_and_runs(folder):
     args = make_parser().parse_args([str(folder)])
 
     assert (args.repeats, args.python, args.output) == (1, None, None)
-    assert (args.retry_timeouts, args.retry_crashes) == (False, False)
+    assert (args.retry_timeouts, args.retry_crashes, args.dry_run) == (False, False, False)
 
 
 @pytest.mark.parametrize("seconds", ["0", "-3", "soon"])
