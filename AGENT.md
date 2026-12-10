@@ -25,14 +25,14 @@ it never imports rcspp by path. `.venv-2` also holds the development tools and i
 
 ```text
 src/rcspp_runner/     the runner package (src layout)
-studies/              the study files (committed); `points/` holds their generated run files (ignored)
+examples/             an example matrix file (committed); `generated/` holds the run files made from one (ignored)
 tests/                pytest suite
-scripts/              setup_venvs.py builds both environments from a fresh clone
+scripts/              setup_venvs.py builds both environments from a fresh clone; make_runs.py writes a matrix's run files
 external/             the two rcspp submodules; never edited, never formatted
 .vscode/              editor settings, shared
 ```
 
-Run folders and generated points stay out of git (see `.gitignore`): the repository is public, and a run records the
+Run folders and generated run files stay out of git (see `.gitignore`): the repository is public, and a run records the
 hostname and the load of the machine.
 
 ## Commands
@@ -40,7 +40,7 @@ hostname and the load of the machine.
 ```sh
 py -3.14 scripts/setup_venvs.py        # both environments; --recreate rebuilds, --lfs 1 pulls the instances of rcspp-1
 .venv-1/Scripts/python -m rcspp_runner run FILE   # one run, with the rcspp of that environment (.venv-2 too)
-.venv-2/Scripts/python -m rcspp_runner study FILE # the run files of a study, into points/<study>/
+.venv-2/Scripts/python scripts/make_runs.py FILE   # the run files of a matrix, into generated/<matrix>/ (--output FOLDER)
 .venv-2/Scripts/python -m pytest       # tests (bin/python on Linux and macOS)
 .venv-2/Scripts/pre-commit run --all-files
 .venv-2/Scripts/pyright               # not a hook, but keep it clean

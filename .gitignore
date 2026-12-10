@@ -6,7 +6,7 @@
 # the machine: none of it is committed. A small reference example, if one is wanted, is added with
 # `git add -f`.
 /runs/
-/points/
+/generated/
 /results/
 output/
 *.log

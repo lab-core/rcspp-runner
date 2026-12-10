@@ -45,7 +45,8 @@ known_first_party = ["rcspp_runner"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+# The scripts are importable by name: the tests load the generator and the batch from there.
+pythonpath = ["src", "scripts"]
 addopts = "--import-mode=importlib"
 
 [tool.pyright]
@@ -53,4 +54,5 @@ include = ["src", "tests", "scripts"]
 pythonVersion = "3.14"
 venvPath = "."
 venv = ".venv-2"
+extraPaths = ["scripts"]
 typeCheckingMode = "standard"

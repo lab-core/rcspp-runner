@@ -20,18 +20,19 @@ The interpreter decides which rcspp runs. Each run writes a folder in `runs/` (i
 `result.json` comes last: a folder that has one holds a run that finished. The exit code is 0 for a finished run, 1 for
 a crash or an interrupt, and 2 for a run this rcspp cannot honour or a file that is not a run.
 
-## Studies
+## Matrices
 
-A study is a base run and a few axes, and its points are the combinations. `studies/<study>.yaml` says them (see
-`studies/ng-and-pricing.yaml`); the generator writes one run file for each point into `points/<study>/` (ignored by git:
-it is derived), named after the values of the axes:
+A matrix is a base run and a few axes, and its runs are the combinations of the axes' values. A matrix file says them
+(see `examples/matrix.yaml`); `scripts/make_runs.py` writes one run file for each combination into
+`generated/<matrix>/` (ignored by git: it is derived), named after the values of the axes:
 
 ```sh
-.venv-2/Scripts/python -m rcspp_runner study studies/ng-and-pricing.yaml
+.venv-2/Scripts/python scripts/make_runs.py examples/matrix.yaml
+.venv-2/Scripts/python scripts/make_runs.py examples/matrix.yaml --output my-folder   # another folder
 ```
 
-It runs nothing, and it refuses a folder that exists, so a regenerated study never keeps points that left it. Run each
-file with the interpreter of the environment whose rcspp is meant, as above.
+It runs nothing, and it refuses a folder that holds anything, so a regenerated matrix never keeps runs
+that left it. Run each file with the interpreter of the environment whose rcspp is meant, as above.
 
 ## Setup
 
