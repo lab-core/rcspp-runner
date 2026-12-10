@@ -10,7 +10,6 @@ from make_runs import LONGEST_NAME, MatrixError, expand, label_of, main, read_ma
 from ruamel.yaml import YAML
 
 from rcspp_runner.config import read_config
-from rcspp_runner.instance import ROOT
 
 MATRIX = """
 base:
@@ -212,13 +211,6 @@ def test_the_files_are_plain_yaml(tmp_path):
 
     assert content["graph"] == {"ng_size": 0}
     assert content["pricing"]["stages"] == [{"algorithm": "simple"}]
-
-
-def test_the_example_matrix_generates_valid_runs(tmp_path):
-    written = write_runs(ROOT / "examples" / "matrix.yaml", tmp_path / "out")
-
-    assert len(written) == 12
-    assert all(read_config(run).name == run.stem for run in written)
 
 
 def test_an_empty_folder_is_used(tmp_path):

@@ -8,44 +8,55 @@ The runner runs one file in the environment it is started from. Two versions of 
 that the same file can run on either version without a rebuild in between: the interpreter you start decides which.
 The runner only writes the run folders; what is done with them is up to whoever reads them.
 
-## Running
+## Quickstart
+
+After the setup below, both environments exist. The interpreter you start decides which rcspp runs.
+
+**One run.** `examples/run.yaml` shows every key of a run file, each commented with its default. Copy it and edit it,
+then run it with either version:
 
 ```sh
-.venv-1/Scripts/python scripts/run_file.py my-run.yaml
-.venv-2/Scripts/python scripts/run_file.py my-run.yaml
+.venv-1/Scripts/python scripts/run_file.py examples/run.yaml
+.venv-2/Scripts/python scripts/run_file.py examples/run.yaml
 ```
 
-The interpreter decides which rcspp runs. Each run writes a folder in `runs/` (ignored by git; `--output FOLDER` puts it
-in another one, which may already hold other runs): the file as it was,
-`metadata.json` (commit, versions, machine, load), `result.json`, the iterations, the last solution and a log.
-`result.json` comes last: a folder that has one holds a run that finished. The exit code is 0 for a finished run, 1 for
-a crash or an interrupt, and 2 for a run this rcspp cannot honour or a file that is not a run.
+The run is written in a new folder of `runs/` (ignored by git). `--output FOLDER` puts it in another one, which may
+already hold other runs. The exit code is 0 for a finished run, 1 for a crash or an interrupt, and 2 for a run this
+rcspp cannot honour or a file that is not a run.
 
-## Matrices
-
-A matrix is a base run and a few axes, and its runs are the combinations of the axes' values. A matrix file says them
-(see `examples/matrix.yaml`); `scripts/make_runs.py` writes one run file for each combination into
-`generated/<matrix>/` (ignored by git: it is derived), named after the values of the axes:
+**A matrix.** A matrix is a base run and a few axes, and its runs are the combinations of the axes' values
+(`examples/matrix.yaml`). `scripts/make_runs.py` writes one run file for each combination into `generated/<matrix>/`
+(ignored by git: it is derived), named after the values of the axes:
 
 ```sh
 .venv-2/Scripts/python scripts/make_runs.py examples/matrix.yaml
 .venv-2/Scripts/python scripts/make_runs.py examples/matrix.yaml --output my-folder   # another folder
 ```
 
-It runs nothing, and it refuses a folder that holds anything, so a regenerated matrix never keeps runs
-that left it. Run each file with the interpreter of the environment whose rcspp is meant, as above, or run the folder
-with `scripts/run_folder.py`:
+It runs nothing, and it refuses a folder that holds anything, so a regenerated matrix never keeps runs that left it.
+
+**A batch.** `scripts/run_folder.py` runs each `.yml` and `.yaml` file of a folder, once for each repeat and each
+interpreter, one subprocess each:
 
 ```sh
 .venv-2/Scripts/python scripts/run_folder.py generated/matrix --repeats 3 \
     --python .venv-1/Scripts/python.exe --python .venv-2/Scripts/python.exe
 ```
 
-`--output FOLDER` gives the run folders of the whole batch one place.
+The repeats are outermost and the interpreters innermost, so the runs of one file on each version are close in time. A
+run that does not finish does not stop the batch; the exit code is 1 if any did not. `--output FOLDER` gives the run
+folders of the whole batch one place.
 
-Each `.yml` and `.yaml` file of the folder is run once for each repeat and each interpreter, one subprocess each, the
-repeats outermost and the interpreters innermost, so the runs of one file on each version are close in time. A run that
-does not finish does not stop the batch; the exit code is 1 if any did not.
+**A run folder** is named `<name>-<commit>-r<k>` and holds:
+
+| File               | What                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------- |
+| `run.yaml`         | the file as it was                                                                    |
+| `metadata.json`    | the rcspp commit, the versions, the machine and its load, the config and its digest   |
+| `iterations.jsonl` | one line per iteration, as `record.iterations` asks                                   |
+| `solution.json`    | the last LP's solution, and the integer one when it was solved                        |
+| `log.txt`          | the log                                                                               |
+| `result.json`      | the result; written last, so a folder that has one holds a run that finished          |
 
 ## Setup
 

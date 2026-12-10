@@ -24,11 +24,13 @@ it never imports rcspp by path. `.venv-2` also holds the development tools and i
 ## Layout
 
 ```text
-src/rcspp_runner/     the runner package (src layout)
-examples/             an example matrix file (committed); `generated/` holds the run files made from one (ignored)
+src/rcspp_runner/     the runner package (src layout): the logic, no command line
+scripts/              every command: setup_venvs.py (both environments, from a fresh clone), run_file.py (one run),
+                      run_folder.py (a folder of run files, with repeats), make_runs.py (a matrix's run files),
+                      write_stamp.py (an environment's stamp)
+examples/             an example run file and an example matrix (committed); `generated/` holds the run files made
+                      from a matrix (ignored)
 tests/                pytest suite
-scripts/              setup_venvs.py builds both environments from a fresh clone; make_runs.py writes a matrix's run files,
-                      run_folder.py runs a folder of them
 external/             the two rcspp submodules; never edited, never formatted
 .vscode/              editor settings, shared
 ```
