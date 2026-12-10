@@ -55,6 +55,10 @@ long (set it above the run's own `limits.timeout_s`), which leaves a folder with
 killed. A file that is not a run, or a folder that holds another config than its file's, stops the batch before it runs
 anything.
 
+To stop a batch without losing the run in progress, create a file named `STOP` in the output folder (`touch
+runs/STOP`): the batch removes it and stops before its next run, with the exit code 1, and the same command picks up
+where it left off.
+
 **A run folder** is named `<name>-<commit>-r<k>` and holds:
 
 | File               | What                                                                                  |

@@ -19,6 +19,10 @@ with one name) stops the batch before it runs anything, and so does a file that 
 A run that does not finish does not stop the batch: the exit code is 1 if any did not, 2 if nothing was run. A run
 still going after SECONDS is killed, for a run that hangs past its own time limit: its folder has no ``result.json``
 and its outcome is ``killed``. Ctrl-C stops the batch after the run in progress has written its interrupted record.
+
+To stop a batch without losing the run in progress, create a file named ``STOP`` in OUT (``touch OUT/STOP``): the batch
+checks for it before each run, removes it and stops with the exit code 1, the runs not started left for a batch started
+again. A ``STOP`` that is there when the batch starts stops it before its first run.
 """
 
 import argparse
@@ -36,6 +40,9 @@ from rcspp_runner.stamp import read_stamp
 
 #: The extensions of a run file.
 SUFFIXES = (".yml", ".yaml")
+
+#: The file whose presence in the output folder stops the batch before its next run.
+STOP_FILE = "STOP"
 
 #: The script that runs one file, beside this one.
 RUN_FILE = Path(__file__).resolve().with_name("run_file.py")
@@ -253,8 +260,15 @@ def main(argv: list[str] | None = None) -> int:
     started = 0
     failed: list[str] = []
 
+    stop = output / STOP_FILE
+
     try:
         for what, file, python, repeat, folder, left in todo:
+            if stop.exists():
+                stop.unlink()
+                print(f"stopped: {stop} found, {total - started} runs not started", file=sys.stderr)
+                break
+
             started += 1
             print(f"[{started}/{total}] {what}", flush=True)
 

@@ -362,6 +362,54 @@ def test_marking_a_run_that_has_no_folder_does_nothing(tmp_path):
     assert not (tmp_path / "none").exists()
 
 
+def test_a_stop_file_stops_the_batch_after_the_run_in_progress(folder, monkeypatch, tmp_path, capsys):
+    output = tmp_path / "out"
+    started: list[list[str]] = []
+
+    def run(command, timeout=None):
+        started.append(command)
+        output.mkdir(exist_ok=True)
+
+        if len(started) == 2:
+            (output / "STOP").write_text("")
+
+        return 0
+
+    monkeypatch.setattr("run_folder.run_command", run)
+    monkeypatch.setattr("run_folder.shutil.which", lambda python: python)
+
+    assert main([str(folder), "--output", str(output)]) == 1
+
+    captured = capsys.readouterr()
+
+    assert rounds_of(started) == [("a.yaml", "1"), ("b.yml", "1")]
+    assert not (output / "STOP").exists()
+    assert "2 of 3 runs finished" in captured.out
+    assert "stopped: " in captured.err and "1 runs not started" in captured.err
+
+
+def test_a_stop_file_that_is_there_at_the_start_stops_the_batch_before_its_first_run(
+    folder, commands, tmp_path, capsys
+):
+    output = tmp_path / "out"
+    output.mkdir()
+    (output / "STOP").write_text("")
+
+    assert main([str(folder), "--output", str(output)]) == 1
+    assert commands == []
+    assert not (output / "STOP").exists()
+    assert "3 runs not started" in capsys.readouterr().err
+
+
+def test_a_batch_started_after_a_stop_does_what_is_left(folder, commands, tmp_path):
+    output = tmp_path / "out"
+    leave_run(output, folder / "a.yaml", "finished")
+    leave_run(output, folder / "b.yml", "finished")
+
+    assert main([str(folder), "--output", str(output)]) == 0
+    assert rounds_of(commands) == [("c.yaml", "1")]
+
+
 @pytest.mark.parametrize("what", ["missing", "empty"])
 def test_a_folder_with_nothing_to_run_is_refused(tmp_path, commands, capsys, what):
     (tmp_path / "notes.txt").write_text("not a run\n")
