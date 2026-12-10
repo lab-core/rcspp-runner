@@ -24,6 +24,7 @@ def test_the_example_run_file_is_a_valid_run():
     assert config.name == "example"
     assert config.instance == "C101_25"
     assert [stage.algorithm for stage in config.pricing.stages] == ["tabu", "simple"]
+    assert config.pricing.stages[1].params["bucket_width"] == 20
     assert config.record.iterations == ("times", "pricers", "duals")
 
 

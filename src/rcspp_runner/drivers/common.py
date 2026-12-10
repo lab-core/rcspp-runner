@@ -11,10 +11,15 @@ from collections import Counter
 from typing import Any
 
 from rcspp._core.graph import AlgorithmParams
-from rcspp.graph import ALGORITHMS
+from rcspp.graph import ALGORITHMS, BucketAlgorithmParams
 
 from rcspp_runner.config import MasterConfig, RunConfig
 from rcspp_runner.result import RunError
+
+#: The keys of a stage that make its parameters bucket parameters: the width of the buckets, and the resources that
+#: partition and sort the labels, by their position in the order the graph registers them (0 the cost, 1 the time, 2 the
+#: load).
+BUCKET_KEYS = ("bucket_width", "bucket_resource_pos", "sort_resource_pos")
 
 #: The largest value a column has and still counts as unused: a solver's zero can be a rounding error away from it.
 ZERO = 1e-9
@@ -74,22 +79,32 @@ def add_cover_rows(model: Any, count: int) -> None:
 # MARK: The pricer
 
 
-def engine_stages(config: RunConfig) -> list[tuple[str, AlgorithmParams, str | None]]:
-    """The config's pricing stages as the engine takes them: the algorithm, its ``AlgorithmParams`` and the direction.
-    A stage's ``direction`` is the direction; every other key is a field of ``AlgorithmParams``."""
-    stages: list[tuple[str, AlgorithmParams, str | None]] = []
+def engine_stages(config: RunConfig) -> list[tuple[str, AlgorithmParams | BucketAlgorithmParams, str | None]]:
+    """The config's pricing stages as the engine takes them: the algorithm, its parameters and the direction. A stage's
+    ``direction`` is the direction; with any of :data:`BUCKET_KEYS` the parameters are ``BucketAlgorithmParams``, else
+    ``AlgorithmParams``; every other key is a field of ``AlgorithmParams``."""
+    stages: list[tuple[str, AlgorithmParams | BucketAlgorithmParams, str | None]] = []
 
     for position, stage in enumerate(config.pricing.stages):
         where = f"pricing.stages[{position}]"
-        params = AlgorithmParams()
         direction = None
+        bucket = {name: value for name, value in stage.params.items() if name in BUCKET_KEYS}
+        params: AlgorithmParams | BucketAlgorithmParams = AlgorithmParams()
 
         if stage.algorithm not in ALGORITHMS:
             raise RunError(f"{where}.algorithm: {stage.algorithm!r} is not one of {', '.join(ALGORITHMS)}")
 
+        if bucket:
+            try:
+                params = BucketAlgorithmParams(**bucket)
+            except (TypeError, ValueError) as error:
+                raise RunError(f"{where}: the engine refuses the bucket keys {bucket!r}: {error}") from error
+
         for name, value in stage.params.items():
             if name == "direction":
                 direction = value
+            elif name in BUCKET_KEYS:
+                continue
             elif not hasattr(params, name):
                 raise RunError(f"{where}.{name}: not a field of AlgorithmParams")
             else:

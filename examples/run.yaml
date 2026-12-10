@@ -26,10 +26,21 @@ pricing:
   # The pricer's stages, in order. `algorithm` is one of simple, pushing, pulling, greedy, tabu, astar,
   # bound_guided_greedy, dominance_dive, dominance_tabu, dominance_improving_tabu. Every other key is a field of the
   # engine's AlgorithmParams (max_solutions, max_iterations, timeout_s, ...), except `direction`: forward, backward or
-  # bidirectional. A tabu stage needs a max_iterations. Default: one `simple` stage.
+  # bidirectional, and the bucket keys: a stage with bucket_width, bucket_resource_pos or sort_resource_pos searches
+  # with buckets (the resources by position in the graph: 0 the cost, 1 the time, 2 the load). A tabu stage needs a
+  # max_iterations. Default: one `simple` stage.
+  #
+  # Here: a tabu search first; when it finds nothing, an exact search forward and backward with buckets of 20 time
+  # units, the two halves meeting at half the depot's closing time (the time is resource 1), at most 1000 columns.
   stages:
     - {algorithm: tabu, max_solutions: 20, max_iterations: 1000}
-    - {algorithm: simple, direction: forward}
+    - algorithm: simple
+      direction: bidirectional
+      bucket_width: 20
+      bucket_resource_pos: 1
+      half_way_point: 618
+      critical_resource_index: 1
+      max_solutions: 1000
 
 # How the master starts: single-customer, one route to each customer. Default: single-customer.
 start: single-customer

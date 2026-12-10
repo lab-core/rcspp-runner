@@ -125,6 +125,29 @@ def test_a_stage_with_engine_parameters(solomon_5):
     assert outcome["result"]["status"] == "Optimal"
 
 
+def test_a_stage_with_buckets(solomon_5):
+    exact, _ = solve(solomon_5)
+    outcome, _ = solve(
+        solomon_5,
+        pricing={
+            "stages": [
+                {
+                    "algorithm": "simple",
+                    "direction": "bidirectional",
+                    "bucket_width": 20,
+                    "bucket_resource_pos": 1,
+                    "half_way_point": 618,
+                    "critical_resource_index": 1,
+                    "max_solutions": 1000,
+                }
+            ]
+        },
+    )
+
+    assert outcome["result"]["status"] == "Optimal"
+    assert outcome["result"]["objective"] == pytest.approx(exact["result"]["objective"], rel=1e-9)
+
+
 @pytest.mark.parametrize(
     "changes, message",
     [
@@ -139,6 +162,14 @@ def test_a_stage_with_engine_parameters(solomon_5):
         (
             {"pricing": {"stages": [{"algorithm": "simple", "max_solutions": "many"}]}},
             r"max_solutions: the engine refuses",
+        ),
+        (
+            {"pricing": {"stages": [{"algorithm": "simple", "bucket_width": "wide"}]}},
+            r"stages\[0\]: the engine refuses the bucket keys",
+        ),
+        (
+            {"pricing": {"stages": [{"algorithm": "simple", "bucket_width": 20, "max_solutons": 3}]}},
+            r"stages\[0\].max_solutons: not a field",
         ),
         ({"master": {"options": {"no_such_option": 1}}}, "master.options.no_such_option: HiGHS refuses"),
     ],

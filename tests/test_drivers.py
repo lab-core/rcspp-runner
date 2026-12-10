@@ -49,6 +49,31 @@ def runs(tmp_path_factory, solomon_5_text):
     return {version: drive(version, path, CONFIG) for version in (1, 2)}
 
 
+@pytest.fixture(scope="module")
+def bucket_runs(tmp_path_factory, solomon_5_text):
+    folder = tmp_path_factory.mktemp("bucket")
+    path = folder / "C101_5.txt"
+    path.write_text(solomon_5_text, encoding="utf-8")
+    stage = {
+        "algorithm": "simple",
+        "direction": "bidirectional",
+        "bucket_width": 20,
+        "bucket_resource_pos": 1,
+        "half_way_point": 618,
+        "critical_resource_index": 1,
+        "max_solutions": 1000,
+    }
+    return {version: drive(version, path, {"pricing": {"stages": [stage]}}) for version in (1, 2)}
+
+
+@pytest.mark.parametrize("version", [1, 2])
+def test_each_driver_runs_a_bucket_stage_to_the_same_lp_value(runs, bucket_runs, version):
+    result = bucket_runs[version]["result"]
+
+    assert result["status"] == "Optimal"
+    assert result["objective"] == pytest.approx(runs[version]["result"]["objective"], rel=1e-9)
+
+
 @pytest.mark.parametrize("version", [1, 2])
 def test_each_driver_gives_the_same_kinds_of_data(runs, version):
     run = runs[version]
