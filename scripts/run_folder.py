@@ -3,19 +3,26 @@
 #  SPDX-License-Identifier: MIT
 """Runs the run files of a folder, one subprocess for each run.
 
-``python scripts/run_folder.py FOLDER [--repeats N] [--python PATH ...] [--output OUT] [--timeout SECONDS]``. Every
-``.yml`` and ``.yaml`` file of FOLDER (not its subfolders) is run N times with each interpreter given (``--python`` more
-than once, one environment each; the interpreter that runs this script by default), as
-``PATH scripts/run_file.py FILE``. The order is the repeats outermost, then the files, then the interpreters
-innermost, so the runs of one file on each version are close in time. The run folders are the runner's own, one new
-``-r<k>`` each, in ``runs/`` or in OUT.
+``python scripts/run_folder.py FOLDER [--repeats N] [--python PATH ...] [--output OUT] [--timeout SECONDS]
+[--retry-timeouts] [--retry-crashes]``. Every ``.yml`` and ``.yaml`` file of FOLDER (not its subfolders) is run N times
+with each interpreter given (``--python`` more than once, one environment each; the interpreter that runs this script
+by default), as ``PATH scripts/run_file.py FILE --round K``. The order is the rounds outermost, then the files, then
+the interpreters innermost, so the runs of one file on each version are close in time.
+
+The run folders are the runner's own, in ``runs/`` or in OUT, and each round has its name,
+``<name>-<commit>-r<k>``: a batch started again over the same OUT does what is left. A round with a ``result.json`` is
+done and is skipped; one that was interrupted, or that stopped when the batch did, is run again; one that was killed
+(``--timeout``) or that crashed is skipped unless ``--retry-timeouts`` or ``--retry-crashes`` asks for it. The folder
+of an attempt that is run again is moved to ``retried/`` in OUT. A folder whose config is not the file's (two files
+with one name) stops the batch before it runs anything, and so does a file that is not a run.
 
 A run that does not finish does not stop the batch: the exit code is 1 if any did not, 2 if nothing was run. A run
-still going after SECONDS is killed, for a run that hangs past its own time limit: its folder has no ``result.json``.
-Ctrl-C stops the batch after the run in progress has written its interrupted record.
+still going after SECONDS is killed, for a run that hangs past its own time limit: its folder has no ``result.json``
+and its outcome is ``killed``. Ctrl-C stops the batch after the run in progress has written its interrupted record.
 """
 
 import argparse
+import json
 import shutil
 import subprocess
 import sys
@@ -23,7 +30,9 @@ from pathlib import Path
 
 from run_file import positive_int
 
-from rcspp_runner.run import EXIT_CODES
+from rcspp_runner.config import ConfigError, config_digest, read_config
+from rcspp_runner.run import EXIT_CODES, METADATA_FILE, RESULT_FILE, RUNS, run_label, write_json
+from rcspp_runner.stamp import read_stamp
 
 #: The extensions of a run file.
 SUFFIXES = (".yml", ".yaml")
@@ -49,6 +58,56 @@ def run_command(command: list[str], timeout: float | None = None) -> int:
             raise
 
 
+# MARK: A run folder
+
+
+def read_state(folder: Path) -> tuple[str, str | None] | None:
+    """What a run folder says of its run: ``(outcome, config digest)``, or None when there is no folder.
+
+    The outcome is ``finished`` when the folder has a ``result.json`` (written last), and otherwise the one the
+    metadata gives: ``interrupted``, ``crashed``, ``refused``, ``killed`` (by this script) or ``running``, which a
+    folder left by a stopped batch still says. A folder without readable metadata is ``running``.
+    """
+    if not folder.is_dir():
+        return None
+
+    try:
+        metadata = json.loads((folder / METADATA_FILE).read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        metadata = {}
+
+    if (folder / RESULT_FILE).is_file():
+        return "finished", metadata.get("config_digest")
+
+    outcome = metadata.get("outcome", "running")
+    return ("running" if outcome == "finished" else outcome), metadata.get("config_digest")
+
+
+def mark_killed(folder: Path, timeout: float | None) -> None:
+    """Says in a run's metadata that it was killed: otherwise it reads as a run that a stopped batch left going."""
+    path = folder / METADATA_FILE
+
+    if path.is_file():
+        metadata = json.loads(path.read_text(encoding="utf-8"))
+        metadata["outcome"] = "killed"
+        metadata["killed_after_seconds"] = timeout
+        write_json(path, metadata)
+
+
+def set_aside(folder: Path, output: Path) -> None:
+    """Moves the folder of an attempt that is run again to ``retried/`` in `output`, under a name that is free."""
+    retried = output / "retried"
+    retried.mkdir(parents=True, exist_ok=True)
+    target = retried / folder.name
+    number = 2
+
+    while target.exists():
+        target = retried / f"{folder.name}-{number}"
+        number += 1
+
+    folder.rename(target)
+
+
 # MARK: The command
 
 
@@ -65,7 +124,12 @@ def positive_seconds(text: str) -> float:
 def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="run_folder.py", description=__doc__)
     parser.add_argument("folder", type=Path, help="the folder of run files")
-    parser.add_argument("--repeats", type=positive_int, default=1, help="how many times each file is run (default: 1)")
+    parser.add_argument(
+        "--repeats",
+        type=positive_int,
+        default=1,
+        help="the rounds each file is run, r1 to rN: a round that is done is skipped (default: 1)",
+    )
     parser.add_argument(
         "--python",
         action="append",
@@ -77,6 +141,10 @@ def make_parser() -> argparse.ArgumentParser:
         type=positive_seconds,
         help="kill a run still going after this many seconds (default: never); set it above the run's own limit",
     )
+    parser.add_argument(
+        "--retry-timeouts", action="store_true", help="run again the runs that were killed by --timeout"
+    )
+    parser.add_argument("--retry-crashes", action="store_true", help="run again the runs that crashed")
     return parser
 
 
@@ -102,33 +170,111 @@ def main(argv: list[str] | None = None) -> int:
 
         pythons.append(found)
 
-    # The runner's own option, given to each run when it is given here.
-    output = ["--output", str(args.output.resolve())] if args.output else []
+    # Every file is read first: one that is not a run stops the batch before anything is run, not half-way through.
+    configs = {}
+
+    for file in files:
+        try:
+            configs[file] = read_config(file)
+        except ConfigError as error:
+            print(f"error: {error}", file=sys.stderr)
+            return EXIT_CODES["refused"]
+
+    # The runner's own option, given to each run when it is given here; the runs are looked for where they go.
+    output = args.output.resolve() if args.output else RUNS
+    option = ["--output", str(output)] if args.output else []
+
+    # A run folder is named after the file's name and the commit of its interpreter's rcspp, which the stamp of the
+    # environment says (the same one the run reads), and the round.
+    stamps = {}
+
+    for python in pythons:
+        stamp = read_stamp(Path(python).absolute().parent.parent) or {}
+        stamps[python] = (stamp.get("commit"), stamp.get("dirty"))
+
+    if len(set(stamps.values())) < len(stamps):
+        print(
+            "error: two of the --python interpreters hold the same rcspp commit: their runs would share folders",
+            file=sys.stderr,
+        )
+        return EXIT_CODES["refused"]
+
+    # The plan: what is done is skipped, what was left half-way is run again, and the rest is run.
+    todo = []
+    done = 0
+    skipped: list[str] = []
+    changed: list[str] = []
+
+    for repeat in range(1, args.repeats + 1):
+        for file in files:
+            for python in pythons:
+                config = configs[file]
+                folder = output / f"{run_label(config.name, *stamps[python])}-r{repeat}"
+                state = read_state(folder)
+                what = f"{file.name} with {python}, repeat {repeat}"
+
+                if state is None:
+                    todo.append((what, file, python, repeat, folder, False))
+                    continue
+
+                outcome, digest = state
+
+                if digest is not None and digest != config_digest(config):
+                    changed.append(f"{folder}: its config is not {file.name}'s")
+                elif outcome == "finished":
+                    done += 1
+                elif (
+                    outcome == "refused"
+                    or (outcome == "killed" and not args.retry_timeouts)
+                    or (outcome == "crashed" and not args.retry_crashes)
+                ):
+                    skipped.append(f"{outcome}: {what}")
+                else:
+                    todo.append((what, file, python, repeat, folder, True))
+
+    if changed:
+        print("error: a run folder holds another config than its file's (two files with one name?):", file=sys.stderr)
+
+        for line in changed:
+            print(f"  {line}", file=sys.stderr)
+
+        return EXIT_CODES["refused"]
+
+    print(f"{len(todo)} to run, {done} already done, {len(skipped)} skipped", flush=True)
+
+    for line in skipped:
+        print(f"  skipped, {line}")
+
+    if not todo:
+        return 0
 
     # The batch: a run that does not finish is kept for the summary, and the next one starts.
-    total = args.repeats * len(files) * len(pythons)
+    total = len(todo)
     started = 0
     failed: list[str] = []
 
     try:
-        for repeat in range(1, args.repeats + 1):
-            for file in files:
-                for python in pythons:
-                    started += 1
-                    what = f"{file.name} with {python}, repeat {repeat}"
-                    print(f"[{started}/{total}] {what}", flush=True)
+        for what, file, python, repeat, folder, left in todo:
+            started += 1
+            print(f"[{started}/{total}] {what}", flush=True)
 
-                    try:
-                        code = run_command([python, str(RUN_FILE), str(file.resolve()), *output], args.timeout)
-                    except KeyboardInterrupt:
-                        failed.append(f"interrupted: {what}")
-                        raise
-                    except subprocess.TimeoutExpired:
-                        failed.append(f"killed after {args.timeout:g} s: {what}")
-                        continue
+            if left:
+                set_aside(folder, output)
 
-                    if code != 0:
-                        failed.append(f"exit {code}: {what}")
+            command = [python, str(RUN_FILE), str(file.resolve()), "--round", str(repeat), *option]
+
+            try:
+                code = run_command(command, args.timeout)
+            except KeyboardInterrupt:
+                failed.append(f"interrupted: {what}")
+                raise
+            except subprocess.TimeoutExpired:
+                mark_killed(folder, args.timeout)
+                failed.append(f"killed after {args.timeout:g} s: {what}")
+                continue
+
+            if code != 0:
+                failed.append(f"exit {code}: {what}")
     except KeyboardInterrupt:
         print(f"interrupted: {total - started} runs not started", file=sys.stderr)
 

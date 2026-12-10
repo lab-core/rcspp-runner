@@ -77,12 +77,18 @@ def write_json(path: Path, data: Any) -> None:
             time.sleep(REPLACE_PAUSE_SECONDS)
 
 
+def run_label(name: str, commit: str | None, dirty: bool | None) -> str:
+    """What a run folder is named before its round: ``<name>-<commit>`` (the first 9 characters, or ``nocommit``), and
+    ``-dirty`` after it when rcspp had uncommitted changes."""
+    return f"{name}-{commit[:9] if commit else 'nocommit'}{'-dirty' if dirty else ''}"
+
+
 def new_folder(runs: Path, name: str, commit: str | None, dirty: bool | None, round_number: int | None = None) -> Path:
     """A new folder ``<name>-<commit>-r<k>`` in `runs`: ``k`` is `round_number` when it is given, and a folder that
     exists is an error; otherwise it is the first free ``k``. A run never overwrites another.
     """
     runs.mkdir(parents=True, exist_ok=True)
-    label = f"{name}-{commit[:9] if commit else 'nocommit'}{'-dirty' if dirty else ''}"
+    label = run_label(name, commit, dirty)
 
     if round_number is not None:
         folder = runs / f"{label}-r{round_number}"

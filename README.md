@@ -44,10 +44,16 @@ interpreter, one subprocess each:
     --python .venv-1/Scripts/python.exe --python .venv-2/Scripts/python.exe
 ```
 
-The repeats are outermost and the interpreters innermost, so the runs of one file on each version are close in time. A
-run that does not finish does not stop the batch; the exit code is 1 if any did not. `--output FOLDER` gives the run
-folders of the whole batch one place, and `--timeout SECONDS` kills a run that is still going after that long (set it
-above the run's own `limits.timeout_s`), which leaves a folder without a `result.json`.
+The rounds are outermost and the interpreters innermost, so the runs of one file on each version are close in time.
+Each run folder is named after its round (`<name>-<commit>-r<k>`, `--repeats N` is `r1` to `rN`), so a batch started
+again over the same output does what is left: a round with a `result.json` is skipped, one that was interrupted or
+left going by a stopped batch is run again (its old folder goes to `retried/`), and one that was killed or that
+crashed is skipped unless `--retry-timeouts` or `--retry-crashes` asks for it. To add rounds, give the new total to
+`--repeats`. A run that does not finish does not stop the batch; the exit code is 1 if any did not. `--output FOLDER`
+gives the run folders of the whole batch one place, and `--timeout SECONDS` kills a run that is still going after that
+long (set it above the run's own `limits.timeout_s`), which leaves a folder without a `result.json` that says it was
+killed. A file that is not a run, or a folder that holds another config than its file's, stops the batch before it runs
+anything.
 
 **A run folder** is named `<name>-<commit>-r<k>` and holds:
 
