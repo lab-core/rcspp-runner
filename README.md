@@ -8,6 +8,13 @@ The runner runs one file in the environment it is started from. Two versions of 
 that the same file can run on either version without a rebuild in between: the interpreter you start decides which.
 The runner only writes the run folders; what is done with them is up to whoever reads them.
 
+Documentation:
+
+- [docs/usage.md](docs/usage.md): the commands, their options, and recipes (one run, a matrix, a folder of runs, a
+  long batch that can be stopped and resumed);
+- [docs/run-file.md](docs/run-file.md): every key of a run file and what it means;
+- [docs/output.md](docs/output.md): what a run writes, every field and its meaning, and how to read the runs.
+
 ## Quickstart
 
 After the setup below, both environments exist. The interpreter you start decides which rcspp runs.

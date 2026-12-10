@@ -28,6 +28,8 @@ src/rcspp_runner/     the runner package (src layout): the logic, no command lin
 scripts/              every command: setup_venvs.py (both environments, from a fresh clone), run_file.py (one run),
                       run_folder.py (a folder of run files, with repeats), make_runs.py (a matrix's run files),
                       write_stamp.py (an environment's stamp)
+docs/                 usage, the run file and the output (tests check that every command, option, key and field
+                      is described)
 examples/             an example run file and an example matrix (committed); `generated/` holds the run files made
                       from a matrix (ignored)
 tests/                pytest suite

@@ -42,5 +42,6 @@ def test_the_example_run_file_has_every_key():
 def test_the_example_matrix_generates_valid_runs(tmp_path):
     written = write_runs(EXAMPLES / "matrix.yaml", tmp_path / "generated")
 
-    assert len(written) == 12
+    assert len(written) == 11
     assert all(read_config(run).name == run.stem for run in written)
+    assert not any("RC201_25__graph.ng_size-0__pricing-tabu-first" in run.stem for run in written)
