@@ -9,8 +9,8 @@ import pytest
 from ruamel.yaml import YAML
 
 from rcspp_runner import __main__ as command
+from rcspp_runner.config import read_config
 from rcspp_runner.instance import ROOT
-from rcspp_runner.spec import read_spec
 from rcspp_runner.study import LONGEST_NAME, StudyError, expand, label_of, read_study, write_points
 
 STUDY = """
@@ -139,13 +139,13 @@ def test_the_files_are_written_and_read_back_as_the_runs_they_say(tmp_path):
     assert len(written) == 8
     assert {point.parent for point in written} == {tmp_path / "points" / "study"}
 
-    spec = read_spec(tmp_path / "points" / "study" / "instance-R201_25__graph.ng_size-8__pricing-tabu-first.yaml")
+    config = read_config(tmp_path / "points" / "study" / "instance-R201_25__graph.ng_size-8__pricing-tabu-first.yaml")
 
-    assert spec.instance == "R201_25"
-    assert spec.graph.ng_size == 8
-    assert spec.name == "instance-R201_25__graph.ng_size-8__pricing-tabu-first"
-    assert [stage.algorithm for stage in spec.pricing.stages] == ["tabu", "simple"]
-    assert spec.solve_integer
+    assert config.instance == "R201_25"
+    assert config.graph.ng_size == 8
+    assert config.name == "instance-R201_25__graph.ng_size-8__pricing-tabu-first"
+    assert [stage.algorithm for stage in config.pricing.stages] == ["tabu", "simple"]
+    assert config.solve_integer
 
 
 def test_the_name_comes_first_in_a_file(tmp_path):
@@ -220,7 +220,7 @@ def test_the_committed_studies_generate_valid_points(tmp_path):
         written = write_points(study, tmp_path / "points")
 
         assert written
-        assert all(read_spec(point).name == point.stem for point in written)
+        assert all(read_config(point).name == point.stem for point in written)
 
 
 def test_the_command_prints_the_points_and_exits_0(monkeypatch, capsys, tmp_path):

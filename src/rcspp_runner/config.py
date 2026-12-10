@@ -1,7 +1,7 @@
 #  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
 #  and contributors.
 #  SPDX-License-Identifier: MIT
-"""The spec of one run: what a YAML file says, as typed values.
+"""The config of one run: what a YAML file says, as typed values.
 
 One file describes exactly one run. The file names no version of rcspp: the environment the runner is started in
 decides which one runs. Only what every version honours is a key here. Unknown keys, duplicate keys and values of
@@ -26,7 +26,7 @@ SOLVERS = ("highspy", "gurobipy")
 STARTS = ("single-customer",)
 
 
-class SpecError(ValueError):
+class ConfigError(ValueError):
     """A file that does not say a run."""
 
 
@@ -34,13 +34,13 @@ class SpecError(ValueError):
 
 
 @dataclass(frozen=True, kw_only=True)
-class GraphSpec:
+class GraphConfig:
     #: The size of the ng-route neighbourhoods; 0 builds the graph without ng-routes.
     ng_size: int = 0
 
 
 @dataclass(frozen=True, kw_only=True)
-class MasterSpec:
+class MasterConfig:
     #: The LP solver of the master.
     solver: str = "highspy"
     #: The solver's threads.
@@ -50,7 +50,7 @@ class MasterSpec:
 
 
 @dataclass(frozen=True, kw_only=True)
-class StageSpec:
+class StageConfig:
     #: The engine's algorithm of the stage.
     algorithm: str
     #: The other keys of the stage: fields of the engine's ``AlgorithmParams``, checked when the run is built.
@@ -58,13 +58,13 @@ class StageSpec:
 
 
 @dataclass(frozen=True, kw_only=True)
-class PricingSpec:
+class PricingConfig:
     #: The pricer's stages, in order.
-    stages: tuple[StageSpec, ...] = (StageSpec(algorithm="simple"),)
+    stages: tuple[StageConfig, ...] = (StageConfig(algorithm="simple"),)
 
 
 @dataclass(frozen=True, kw_only=True)
-class LimitsSpec:
+class LimitsConfig:
     #: The most iterations; None for no limit.
     max_iterations: int | None = None
     #: The run's time limit in seconds; None for no limit.
@@ -72,7 +72,7 @@ class LimitsSpec:
 
 
 @dataclass(frozen=True, kw_only=True)
-class RecordSpec:
+class RecordConfig:
     #: The groups of ITERATION_GROUPS each iteration line holds; () for the core fields only, None for no file.
     iterations: tuple[str, ...] | None = ()
     #: Whether the last LP's solution is written.
@@ -84,22 +84,22 @@ class RecordSpec:
 
 
 @dataclass(frozen=True, kw_only=True)
-class Spec:
+class RunConfig:
     #: The instance: a name, or a path.
     instance: str
     #: A label, the run folder's name; the file's name when the file has none. Not part of the digest.
     name: str
-    graph: GraphSpec = field(default_factory=GraphSpec)
-    master: MasterSpec = field(default_factory=MasterSpec)
-    pricing: PricingSpec = field(default_factory=PricingSpec)
+    graph: GraphConfig = field(default_factory=GraphConfig)
+    master: MasterConfig = field(default_factory=MasterConfig)
+    pricing: PricingConfig = field(default_factory=PricingConfig)
     #: How the master starts.
     start: str = "single-customer"
-    limits: LimitsSpec = field(default_factory=LimitsSpec)
+    limits: LimitsConfig = field(default_factory=LimitsConfig)
     #: A column improves when its reduced cost is below minus this.
     reduced_cost_tolerance: float = 1e-9
     #: Whether the model is solved with integer columns after the loop.
     solve_integer: bool = False
-    record: RecordSpec = field(default_factory=RecordSpec)
+    record: RecordConfig = field(default_factory=RecordConfig)
 
 
 # MARK: Reading
@@ -108,11 +108,11 @@ class Spec:
 def check_keys(data: Any, allowed: tuple[str, ...], path: str) -> dict[str, Any]:
     """`data` as a mapping whose keys are all in `allowed`."""
     if not isinstance(data, dict):
-        raise SpecError(f"{path or 'the file'}: expected a mapping")
+        raise ConfigError(f"{path or 'the file'}: expected a mapping")
 
     for key in data:
         if key not in allowed:
-            raise SpecError(f"{path + '.' if path else ''}{key}: unknown key (expected one of {', '.join(allowed)})")
+            raise ConfigError(f"{path + '.' if path else ''}{key}: unknown key (expected one of {', '.join(allowed)})")
 
     return data
 
@@ -135,22 +135,22 @@ def read(
     wanted = " or ".join("null" if kind is type(None) else kind.__name__ for kind in kinds)
 
     if isinstance(value, bool) and bool not in kinds:
-        raise SpecError(f"{where}: expected {wanted}, got a boolean")
+        raise ConfigError(f"{where}: expected {wanted}, got a boolean")
 
     if isinstance(value, int) and not isinstance(value, bool) and float in kinds and int not in kinds:
         value = float(value)
 
     if not isinstance(value, kinds):
-        raise SpecError(f"{where}: expected {wanted}, got {type(value).__name__}")
+        raise ConfigError(f"{where}: expected {wanted}, got {type(value).__name__}")
 
     if minimum is not None and value is not None and value < minimum:
-        raise SpecError(f"{where}: must be at least {minimum}, got {value}")
+        raise ConfigError(f"{where}: must be at least {minimum}, got {value}")
 
     return value
 
 
-def parse_spec(data: Any, name: str) -> Spec:
-    """The spec a mapping says; `name` is the label when the mapping has none."""
+def parse_config(data: Any, name: str) -> RunConfig:
+    """The config a mapping says; `name` is the label when the mapping has none."""
     top = check_keys(
         data,
         ("name", "instance", "graph", "master", "pricing", "start", "limits")
@@ -159,13 +159,15 @@ def parse_spec(data: Any, name: str) -> Spec:
     )
 
     if "instance" not in top:
-        raise SpecError("instance: required")
+        raise ConfigError("instance: required")
 
     # The name is the run folder's: letters, digits, dots, dashes and underscores.
     label = read(top, "name", str, name, "")
 
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", label):
-        raise SpecError(f"name: {label!r} must be letters, digits, dots, dashes and underscores, not starting with one")
+        raise ConfigError(
+            f"name: {label!r} must be letters, digits, dots, dashes and underscores, not starting with one"
+        )
 
     # The blocks, each a mapping of known keys.
     graph = check_keys(read(top, "graph", dict, {}, ""), ("ng_size",), "graph")
@@ -177,33 +179,33 @@ def parse_spec(data: Any, name: str) -> Spec:
     )
 
     # The pricer's stages: `algorithm`, and the rest of the keys as the engine's parameters.
-    stages: list[StageSpec] = []
+    stages: list[StageConfig] = []
     given = read(pricing, "stages", list, [{"algorithm": "simple"}], "pricing")
 
     if not given:
-        raise SpecError("pricing.stages: at least one stage")
+        raise ConfigError("pricing.stages: at least one stage")
 
     for position, stage in enumerate(given):
         where = f"pricing.stages[{position}]"
 
         if not isinstance(stage, dict):
-            raise SpecError(f"{where}: expected a mapping")
+            raise ConfigError(f"{where}: expected a mapping")
 
         if "algorithm" not in stage:
-            raise SpecError(f"{where}.algorithm: required")
+            raise ConfigError(f"{where}.algorithm: required")
 
         algorithm = read(stage, "algorithm", str, None, where)
-        stages.append(StageSpec(algorithm=algorithm, params={k: v for k, v in stage.items() if k != "algorithm"}))
+        stages.append(StageConfig(algorithm=algorithm, params={k: v for k, v in stage.items() if k != "algorithm"}))
 
     # The groups of the iteration lines: a list, or false for no file.
     groups = read(record, "iterations", (list, bool), [], "record")
 
     if groups is True:
-        raise SpecError("record.iterations: expected a list of groups or false, got true")
+        raise ConfigError("record.iterations: expected a list of groups or false, got true")
 
     for group in [] if groups is False else groups:
         if group not in ITERATION_GROUPS:
-            raise SpecError(
+            raise ConfigError(
                 f"record.iterations: unknown group {group!r} (expected one of {', '.join(ITERATION_GROUPS)})"
             )
 
@@ -211,29 +213,29 @@ def parse_spec(data: Any, name: str) -> Spec:
     start = read(top, "start", str, "single-customer", "")
 
     if solver not in SOLVERS:
-        raise SpecError(f"master.solver: unknown solver {solver!r} (expected one of {', '.join(SOLVERS)})")
+        raise ConfigError(f"master.solver: unknown solver {solver!r} (expected one of {', '.join(SOLVERS)})")
 
     if start not in STARTS:
-        raise SpecError(f"start: unknown start {start!r} (expected one of {', '.join(STARTS)})")
+        raise ConfigError(f"start: unknown start {start!r} (expected one of {', '.join(STARTS)})")
 
-    return Spec(
+    return RunConfig(
         instance=read(top, "instance", str, None, ""),
         name=label,
-        graph=GraphSpec(ng_size=read(graph, "ng_size", int, 0, "graph", minimum=0)),
-        master=MasterSpec(
+        graph=GraphConfig(ng_size=read(graph, "ng_size", int, 0, "graph", minimum=0)),
+        master=MasterConfig(
             solver=solver,
             threads=read(master, "threads", int, 1, "master", minimum=1),
             options=read(master, "options", dict, {}, "master"),
         ),
-        pricing=PricingSpec(stages=tuple(stages)),
+        pricing=PricingConfig(stages=tuple(stages)),
         start=start,
-        limits=LimitsSpec(
+        limits=LimitsConfig(
             max_iterations=read(limits, "max_iterations", (int, type(None)), None, "limits", minimum=1),
             timeout_s=read(limits, "timeout_s", (float, type(None)), None, "limits", minimum=0),
         ),
         reduced_cost_tolerance=read(top, "reduced_cost_tolerance", float, 1e-9, "", minimum=0),
         solve_integer=read(top, "solve_integer", bool, False, ""),
-        record=RecordSpec(
+        record=RecordConfig(
             iterations=None if groups is False else tuple(groups),
             solution=read(record, "solution", bool, True, "record"),
             process=read(record, "process", bool, True, "record"),
@@ -242,26 +244,26 @@ def parse_spec(data: Any, name: str) -> Spec:
     )
 
 
-def read_spec(path: Path) -> Spec:
-    """The spec of a YAML file (YAML 1.2, duplicate keys refused); its stem is the default name."""
+def read_config(path: Path) -> RunConfig:
+    """The config of a YAML file (YAML 1.2, duplicate keys refused); its stem is the default name."""
     try:
         data = YAML(typ="safe").load(path.read_text(encoding="utf-8"))
     except YAMLError as error:
-        raise SpecError(f"{path}: {error}") from error
+        raise ConfigError(f"{path}: {error}") from error
 
     try:
-        return parse_spec(data, path.stem)
-    except SpecError as error:
-        raise SpecError(f"{path}: {error}") from error
+        return parse_config(data, path.stem)
+    except ConfigError as error:
+        raise ConfigError(f"{path}: {error}") from error
 
 
 # MARK: Digest
 
 
-def spec_digest(spec: Spec) -> str:
-    """The sha256 of the spec's canonical JSON, its name left out: two runs with the same digest ask the same
+def config_digest(config: RunConfig) -> str:
+    """The sha256 of the config's canonical JSON, its name left out: two runs with the same digest ask the same
     question."""
-    content = asdict(spec)
+    content = asdict(config)
     del content["name"]
     text = json.dumps(content, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode("ascii")).hexdigest()

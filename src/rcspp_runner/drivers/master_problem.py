@@ -20,11 +20,11 @@ from typing import Any
 from rcspp._core.graph import Column, Row, Solution
 from rcspp.graph import ResourceGraph
 
+from rcspp_runner.config import RunConfig
 from rcspp_runner.drivers.common import ZERO, add_cover_rows, engine_stages, new_model, route_rows
 from rcspp_runner.graph import get_sink, starting_costs
 from rcspp_runner.instance import Instance
 from rcspp_runner.result import new_result, relative_gap
-from rcspp_runner.spec import Spec
 
 #: The statuses after which the master solver holds the last LP's solution: its solve was the last thing done.
 LP_READABLE = (
@@ -140,27 +140,29 @@ def used_columns(master: Any, solver: Any) -> list[dict[str, Any]]:
 # MARK: Running
 
 
-def run(spec: Spec, instance: Instance, graph: ResourceGraph, emit: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
+def run(
+    config: RunConfig, instance: Instance, graph: ResourceGraph, emit: Callable[[dict[str, Any]], None]
+) -> dict[str, Any]:
     """Builds the run, runs it and reads what it left; see :mod:`rcspp_runner.drivers`."""
     cg = importlib.import_module("rcspp.column_generation")
-    record = spec.record
+    record = config.record
     groups = record.iterations
 
     # The master: the model with its rows, wrapped by a master solver, then the pricer and the starting columns.
-    model = new_model(spec.master)
+    model = new_model(config.master)
     add_cover_rows(model, len(instance.customers) - 1)
-    solver = cg.HighspyMasterSolver(model) if spec.master.solver == "highspy" else cg.GurobipyMasterSolver(model)
+    solver = cg.HighspyMasterSolver(model) if config.master.solver == "highspy" else cg.GurobipyMasterSolver(model)
     master = cg.MasterProblem(solver)
-    stages = [cg.PricingStage(name, params, direction) for name, params, direction in engine_stages(spec)]
+    stages = [cg.PricingStage(name, params, direction) for name, params, direction in engine_stages(config)]
     pricer = master.add_pricer(cg.GraphPricer(graph, stages), cg.ConvexityRow())
     master.add_columns(pricer, starting_columns(instance, graph))
 
     # The loop: statistics only for the groups asked for, no initialization (the starting columns are the master's).
     asked = groups or ()
     params = cg.ColumnGenerationParams(
-        max_iterations=math.inf if spec.limits.max_iterations is None else spec.limits.max_iterations,
-        timeout_s=math.inf if spec.limits.timeout_s is None else spec.limits.timeout_s,
-        tolerances=cg.AbsoluteTolerances(reduced_cost=spec.reduced_cost_tolerance),
+        max_iterations=math.inf if config.limits.max_iterations is None else config.limits.max_iterations,
+        timeout_s=math.inf if config.limits.timeout_s is None else config.limits.timeout_s,
+        tolerances=cg.AbsoluteTolerances(reduced_cost=config.reduced_cost_tolerance),
         initialization=cg.NoInitialization(),
         statistics=cg.StatisticsParams(pricers="pricers" in asked, search="pricers" in asked, duals="duals" in asked),
         log_frequency=record.log_frequency,
@@ -207,7 +209,7 @@ def run(spec: Spec, instance: Instance, graph: ResourceGraph, emit: Callable[[di
             solution["lp_missing"] = f"the run ended {outcome.status.name}"
 
     # The integer solve: every column of the master integer, under the model's own settings.
-    if spec.solve_integer:
+    if config.solve_integer:
         started = time.perf_counter()
         status = loop.solve_restricted_master_integer()
         integer_seconds = time.perf_counter() - started

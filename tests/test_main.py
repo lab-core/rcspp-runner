@@ -6,7 +6,7 @@
 from pathlib import Path
 
 from rcspp_runner import __main__ as command
-from rcspp_runner.spec import SpecError
+from rcspp_runner.config import ConfigError
 
 
 def test_run_prints_the_folder_and_exits_by_the_outcome(monkeypatch, capsys):
@@ -22,7 +22,7 @@ def test_run_prints_the_folder_and_exits_by_the_outcome(monkeypatch, capsys):
 
 def test_a_file_that_is_not_a_run_exits_with_its_error(monkeypatch, capsys):
     def refuse(path):
-        raise SpecError("x.yaml: instnace: unknown key")
+        raise ConfigError("x.yaml: instnace: unknown key")
 
     monkeypatch.setattr(command, "run_file", refuse)
 

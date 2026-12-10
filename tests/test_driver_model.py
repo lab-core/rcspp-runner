@@ -8,19 +8,19 @@ import importlib.util
 
 import pytest
 
+from rcspp_runner.config import parse_config
 from rcspp_runner.drivers.model import run
 from rcspp_runner.graph import pricing_graph
 from rcspp_runner.instance import read_solomon
 from rcspp_runner.result import RESULT_FIELDS, RunError
-from rcspp_runner.spec import parse_spec
 
 
 def solve(path, **changes):
-    """Runs the file's instance with the spec's keys `changes`; the result of the driver and the lines it emitted."""
-    spec = parse_spec({"instance": str(path), **changes}, "t")
+    """Runs the file's instance with the config's keys `changes`; the result of the driver and the lines it emitted."""
+    config = parse_config({"instance": str(path), **changes}, "t")
     instance = read_solomon(path)
     lines: list[dict] = []
-    outcome = run(spec, instance, pricing_graph(instance, spec.graph.ng_size), lines.append)
+    outcome = run(config, instance, pricing_graph(instance, config.graph.ng_size), lines.append)
     return outcome, lines
 
 

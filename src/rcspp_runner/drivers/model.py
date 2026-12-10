@@ -24,11 +24,11 @@ from rcspp.column_generation import (
 )
 from rcspp.graph import ResourceGraph
 
+from rcspp_runner.config import MasterConfig, RunConfig
 from rcspp_runner.drivers.common import ZERO, add_cover_rows, engine_stages, new_model, route_rows
 from rcspp_runner.graph import get_sink, starting_costs
 from rcspp_runner.instance import Instance
 from rcspp_runner.result import new_result, relative_gap
-from rcspp_runner.spec import MasterSpec, Spec
 
 #: The statuses after which the model holds the last LP's solution.
 LP_READABLE = (
@@ -42,7 +42,7 @@ LP_READABLE = (
 # MARK: The master
 
 
-def master_model(master: MasterSpec, instance: Instance, graph: ResourceGraph) -> Any:
+def master_model(master: MasterConfig, instance: Instance, graph: ResourceGraph) -> Any:
     """The model: a row ``= 1`` per customer and a starting route per customer."""
     model = new_model(master)
     costs = starting_costs(instance, graph)
@@ -77,11 +77,11 @@ def model_values(model: Any) -> list[float]:
 # MARK: The pricer
 
 
-def graph_pricer(spec: Spec, graph: ResourceGraph) -> GraphPricer:
-    """The pricer of the spec's stages."""
+def graph_pricer(config: RunConfig, graph: ResourceGraph) -> GraphPricer:
+    """The pricer of the config's stages."""
     stages = [
         PricingStage(algorithm=name, params=params, direction=direction)
-        for name, params, direction in engine_stages(spec)
+        for name, params, direction in engine_stages(config)
     ]
     return GraphPricer(graph, stages)
 
@@ -169,11 +169,13 @@ def used_columns(model: Any, cg: ColumnGeneration, instance: Instance, graph: Re
 # MARK: Running
 
 
-def run(spec: Spec, instance: Instance, graph: ResourceGraph, emit: Callable[[dict[str, Any]], None]) -> dict[str, Any]:
+def run(
+    config: RunConfig, instance: Instance, graph: ResourceGraph, emit: Callable[[dict[str, Any]], None]
+) -> dict[str, Any]:
     """Builds the run, runs it and reads what it left; see :mod:`rcspp_runner.drivers`."""
-    record = spec.record
-    model = master_model(spec.master, instance, graph)
-    pricer = graph_pricer(spec, graph)
+    record = config.record
+    model = master_model(config.master, instance, graph)
+    pricer = graph_pricer(config, graph)
 
     # The hook is set only when something needs the iterations: a timing run without a file has none.
     seen: dict[str, Any] = {"search_seconds": 0.0, "objective": None, "duals": None}
@@ -188,9 +190,9 @@ def run(spec: Spec, instance: Instance, graph: ResourceGraph, emit: Callable[[di
 
     hooked = record.iterations is not None or record.solution
     params = ColumnGenerationParams(
-        max_iterations=math.inf if spec.limits.max_iterations is None else spec.limits.max_iterations,
-        timeout_s=math.inf if spec.limits.timeout_s is None else spec.limits.timeout_s,
-        reduced_cost_tolerance=spec.reduced_cost_tolerance,
+        max_iterations=math.inf if config.limits.max_iterations is None else config.limits.max_iterations,
+        timeout_s=math.inf if config.limits.timeout_s is None else config.limits.timeout_s,
+        reduced_cost_tolerance=config.reduced_cost_tolerance,
         log_frequency=record.log_frequency,
         on_iteration=on_iteration if hooked else None,
     )
@@ -198,7 +200,7 @@ def run(spec: Spec, instance: Instance, graph: ResourceGraph, emit: Callable[[di
     cg.add_pricer(pricer)
 
     started = time.perf_counter()
-    outcome = cg.run(solve_integer=spec.solve_integer)
+    outcome = cg.run(solve_integer=config.solve_integer)
     seconds = time.perf_counter() - started
 
     # The loop's own seconds: the integer solve is inside run(), and apart.
@@ -223,7 +225,7 @@ def run(spec: Spec, instance: Instance, graph: ResourceGraph, emit: Callable[[di
     if integer_objective is not None and not math.isfinite(integer_objective):
         integer_objective = None
 
-    if spec.solve_integer:
+    if config.solve_integer:
         result["integer_status"] = None if outcome.integer_status is None else outcome.integer_status.name
         result["integer_objective"] = integer_objective
         result["integer_seconds"] = statistics.integer_seconds
@@ -238,7 +240,7 @@ def run(spec: Spec, instance: Instance, graph: ResourceGraph, emit: Callable[[di
     if outcome.status not in LP_READABLE:
         solution["lp"] = None
         solution["lp_missing"] = f"the run ended {outcome.status.name}"
-    elif spec.solve_integer:
+    elif config.solve_integer:
         # The values of the last LP are gone: the objective and the duals the last iteration saw stay.
         solution["lp"] = {"objective": seen["objective"], "columns": None, "duals": _list(seen["duals"])}
         solution["lp_missing"] = "the integer solve replaced the LP's values in the model"
@@ -249,7 +251,7 @@ def run(spec: Spec, instance: Instance, graph: ResourceGraph, emit: Callable[[di
             "duals": _list(seen["duals"]),
         }
 
-    if spec.solve_integer and integer_objective is not None:
+    if config.solve_integer and integer_objective is not None:
         solution["integer"] = {
             "objective": integer_objective,
             "columns": used_columns(model, cg, instance, graph),

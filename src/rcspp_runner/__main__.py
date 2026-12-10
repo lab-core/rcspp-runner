@@ -8,8 +8,8 @@ import argparse
 import sys
 from pathlib import Path
 
+from rcspp_runner.config import ConfigError
 from rcspp_runner.run import EXIT_CODES, run_file
-from rcspp_runner.spec import SpecError
 from rcspp_runner.stamp import StampError, write_stamp
 from rcspp_runner.study import StudyError, write_points
 
@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "run":
         try:
             folder, outcome = run_file(args.file)
-        except (SpecError, StampError, FileNotFoundError) as error:
+        except (ConfigError, StampError, FileNotFoundError) as error:
             print(f"error: {error}", file=sys.stderr)
             return EXIT_CODES["refused"]
 

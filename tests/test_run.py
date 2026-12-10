@@ -14,9 +14,9 @@ from types import SimpleNamespace
 import pytest
 
 from rcspp_runner import run as run_module
+from rcspp_runner.config import ConfigError, config_digest, read_config
 from rcspp_runner.instance import ROOT
 from rcspp_runner.run import run_file
-from rcspp_runner.spec import SpecError, read_spec, spec_digest
 from rcspp_runner.stamp import read_stamp
 
 
@@ -60,8 +60,8 @@ def test_a_finished_run(tmp_path, solomon_5):
     assert stamp is not None
     assert metadata["outcome"] == "finished"
     assert metadata["exit_code"] == 0
-    assert metadata["spec_digest"] == spec_digest(read_spec(path))
-    assert metadata["spec"]["instance"] == solomon_5.as_posix()
+    assert metadata["config_digest"] == config_digest(read_config(path))
+    assert metadata["config"]["instance"] == solomon_5.as_posix()
     assert metadata["instance"]["sha256"] == hashlib.sha256(solomon_5.read_bytes()).hexdigest()
     assert metadata["source"]["commit"] == stamp["commit"]
     assert metadata["source"]["stamp_matches_install"] is True
@@ -85,7 +85,7 @@ def test_a_run_never_overwrites_another(tmp_path, solomon_5):
     assert second.name.endswith("-r2")
 
 
-def test_what_the_spec_leaves_out_is_not_written(tmp_path, solomon_5):
+def test_what_the_config_leaves_out_is_not_written(tmp_path, solomon_5):
     path = write_run(tmp_path, solomon_5, "record: {iterations: false, solution: false, process: false}\n")
     path.write_text(path.read_text().replace("record: {log_frequency: 1}\n", ""))
     folder, outcome = run_file(path, tmp_path / "runs")
@@ -152,7 +152,7 @@ def test_what_is_refused_before_the_run_makes_no_folder(tmp_path, solomon_5):
     bad.write_text("instnace: x\n")
     missing = write_run(tmp_path, tmp_path / "nowhere.txt", name="missing.yaml")
 
-    with pytest.raises(SpecError, match="instnace: unknown key"):
+    with pytest.raises(ConfigError, match="instnace: unknown key"):
         run_file(bad, runs)
 
     with pytest.raises(FileNotFoundError, match="nowhere"):
@@ -184,5 +184,5 @@ def test_each_environment_runs_the_same_file(tmp_path, solomon_5, version):
     assert ran["outcome"] == "finished"
     assert metadata["source"]["commit"] == stamp["commit"]
     assert metadata["source"]["stamp_matches_install"] is True
-    assert metadata["spec_digest"] == spec_digest(read_spec(path))
+    assert metadata["config_digest"] == config_digest(read_config(path))
     assert read_json(Path(ran["folder"]) / "result.json")["status"] == "Optimal"

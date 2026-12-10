@@ -13,8 +13,8 @@ from typing import Any
 from rcspp._core.graph import AlgorithmParams
 from rcspp.graph import ALGORITHMS
 
+from rcspp_runner.config import MasterConfig, RunConfig
 from rcspp_runner.result import RunError
-from rcspp_runner.spec import MasterSpec, Spec
 
 #: The largest value a column has and still counts as unused: a solver's zero can be a rounding error away from it.
 ZERO = 1e-9
@@ -23,8 +23,8 @@ ZERO = 1e-9
 # MARK: The master's model
 
 
-def new_model(master: MasterSpec) -> Any:
-    """An empty ``highspy`` or ``gurobipy`` model, silent, with the spec's threads and options."""
+def new_model(master: MasterConfig) -> Any:
+    """An empty ``highspy`` or ``gurobipy`` model, silent, with the config's threads and options."""
     if master.solver == "highspy":
         highspy = importlib.import_module("highspy")
         model = highspy.Highs()
@@ -74,12 +74,12 @@ def add_cover_rows(model: Any, count: int) -> None:
 # MARK: The pricer
 
 
-def engine_stages(spec: Spec) -> list[tuple[str, AlgorithmParams, str | None]]:
-    """The spec's pricing stages as the engine takes them: the algorithm, its ``AlgorithmParams`` and the direction.
+def engine_stages(config: RunConfig) -> list[tuple[str, AlgorithmParams, str | None]]:
+    """The config's pricing stages as the engine takes them: the algorithm, its ``AlgorithmParams`` and the direction.
     A stage's ``direction`` is the direction; every other key is a field of ``AlgorithmParams``."""
     stages: list[tuple[str, AlgorithmParams, str | None]] = []
 
-    for position, stage in enumerate(spec.pricing.stages):
+    for position, stage in enumerate(config.pricing.stages):
         where = f"pricing.stages[{position}]"
         params = AlgorithmParams()
         direction = None

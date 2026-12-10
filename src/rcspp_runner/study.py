@@ -17,8 +17,8 @@ from typing import Any
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
+from rcspp_runner.config import ConfigError, parse_config
 from rcspp_runner.instance import ROOT
-from rcspp_runner.spec import SpecError, parse_spec
 
 #: The folder of the generated points, one folder for each study.
 POINTS = ROOT / "points"
@@ -203,8 +203,8 @@ def expand(study: Study) -> list[tuple[str, dict[str, Any]]]:
 def write_points(path: Path, root: Path = POINTS) -> list[Path]:
     """Writes the points of the study file `path` into ``root/<study>/``, one run file each, and returns their paths.
 
-    Every point is checked as a run is (the spec's loader), and nothing is written unless all of them pass. An existing
-    folder of the study is refused: regenerating into it would leave points that no longer belong.
+    Every point is checked as a run is (the config's loader), and nothing is written unless all of them pass. An
+    existing folder of the study is refused: regenerating into it would leave points that no longer belong.
     """
     study = read_study(path)
     points = expand(study)
@@ -221,8 +221,8 @@ def write_points(path: Path, root: Path = POINTS) -> list[Path]:
             raise StudyError(f"point {name}: longer than {LONGEST_NAME} characters, give the values shorter labels")
 
         try:
-            parse_spec(content, name)
-        except SpecError as error:
+            parse_config(content, name)
+        except ConfigError as error:
             raise StudyError(f"point {name}: {error}") from error
 
     # Round-trip mode keeps the order of the keys, the name first.

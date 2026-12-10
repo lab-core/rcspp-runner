@@ -53,7 +53,7 @@ def test_read_solomon_refuses_a_file_that_is_not_one(tmp_path):
 
 
 def test_find_instance_by_name_skips_a_pointer(tmp_path):
-    pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:00\nsize 1\n"
+    pointer = "version https://git-lfs.github.com/config/v1\noid sha256:00\nsize 1\n"
     write(tmp_path / "external" / "rcspp-1" / "instances", "C101_3.txt", pointer)
     real = write(tmp_path / "external" / "rcspp-2" / "instances", "C101_3.txt", SOLOMON)
 
@@ -71,7 +71,9 @@ def test_find_instance_says_where_it_looked(tmp_path):
     with pytest.raises(FileNotFoundError, match="no C101_3.txt in"):
         find_instance("C101_3", tmp_path)
 
-    write(tmp_path / "external" / "rcspp-1" / "instances", "C101_3.txt", "version https://git-lfs.github.com/spec/v1\n")
+    write(
+        tmp_path / "external" / "rcspp-1" / "instances", "C101_3.txt", "version https://git-lfs.github.com/config/v1\n"
+    )
 
     with pytest.raises(FileNotFoundError, match="LFS pointer"):
         find_instance("C101_3", tmp_path)

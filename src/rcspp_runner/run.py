@@ -4,7 +4,7 @@
 """From a run file to a run folder.
 
 The folder ``runs/<name>-<commit>-r<k>/`` holds ``run.yaml`` (the file, as it was), ``metadata.json``,
-``iterations.jsonl`` and ``solution.json`` when the spec asks for them, ``log.txt``, and ``result.json``, written
+``iterations.jsonl`` and ``solution.json`` when the config asks for them, ``log.txt``, and ``result.json``, written
 last and whole: a folder that has one holds a run that finished.
 """
 
@@ -21,6 +21,7 @@ from typing import Any, TextIO
 
 import psutil
 
+from rcspp_runner.config import config_digest, read_config
 from rcspp_runner.drivers import load_driver
 from rcspp_runner.graph import pricing_graph
 from rcspp_runner.instance import ROOT, file_digest, find_instance, read_solomon
@@ -32,7 +33,6 @@ from rcspp_runner.record import (
     version_record,
 )
 from rcspp_runner.result import RunError
-from rcspp_runner.spec import read_spec, spec_digest
 from rcspp_runner.stamp import source_record
 
 #: The files of a run folder.
@@ -100,19 +100,19 @@ def run_file(path: Path, runs: Path = ROOT / "runs") -> tuple[Path, str]:
     is not found or an rcspp that cannot be identified raise before any folder is made.
     """
     # Everything that can refuse the run comes first: no folder is made for it.
-    spec = read_spec(path)
+    config = read_config(path)
     source = source_record()
-    instance_path = find_instance(spec.instance)
+    instance_path = find_instance(config.instance)
     instance = read_solomon(instance_path)
     driver = load_driver()
 
-    folder = new_folder(runs, spec.name, source["commit"], source["uncommitted_changes"])
+    folder = new_folder(runs, config.name, source["commit"], source["uncommitted_changes"])
     (folder / RUN_FILE).write_bytes(path.read_bytes())
     metadata: dict[str, Any] = {
         "outcome": "running",
         "start": datetime.now(UTC).isoformat(timespec="milliseconds"),
-        "spec_digest": spec_digest(spec),
-        "spec": dataclasses.asdict(spec),
+        "config_digest": config_digest(config),
+        "config": dataclasses.asdict(config),
         "instance": {"path": str(instance_path), "sha256": file_digest(instance_path)},
         "runner": runner_record(),
         "source": source,
@@ -134,7 +134,7 @@ def run_file(path: Path, runs: Path = ROOT / "runs") -> tuple[Path, str]:
 
     iterations: TextIO | None = None
 
-    if spec.record.iterations is not None:
+    if config.record.iterations is not None:
         iterations = (folder / ITERATIONS_FILE).open("w", encoding="utf-8", newline="\n")
 
     def emit(line: dict[str, Any]) -> None:
@@ -150,15 +150,15 @@ def run_file(path: Path, runs: Path = ROOT / "runs") -> tuple[Path, str]:
     sampler.start()
 
     try:
-        graph = pricing_graph(instance, spec.graph.ng_size)
-        given = driver.run(spec, instance, graph, emit)
+        graph = pricing_graph(instance, config.graph.ng_size)
+        given = driver.run(config, instance, graph, emit)
         result = given["result"]
         solution = given["solution"]
 
-        if spec.record.process:
+        if config.record.process:
             result.update(measure_process())
 
-        if spec.record.solution:
+        if config.record.solution:
             columns = (solution.get("lp") or {}).get("columns")
             result["solution_columns"] = None if columns is None else len(columns)
             write_json(folder / SOLUTION_FILE, solution)

@@ -1,7 +1,7 @@
 #  Copyright (c) 2025 Laboratory for Combinatorial Optimization in Real-time Environment
 #  and contributors.
 #  SPDX-License-Identifier: MIT
-"""The two drivers, each run by the interpreter of its own environment, on the same spec.
+"""The two drivers, each run by the interpreter of its own environment, on the same config.
 
 Both must give the same kinds of data (the fields of result.json, the iteration lines, the solution), and a name must
 keep its meaning from one driver to the other. On this instance the loop is also the same: the same iterations and LP
@@ -20,7 +20,7 @@ from rcspp_runner.instance import ROOT
 from rcspp_runner.result import RESULT_FIELDS
 
 DRIVE = Path(__file__).parent / "drive.py"
-SPEC = {"solve_integer": True, "record": {"iterations": ["times", "pricers", "duals"]}}
+CONFIG = {"solve_integer": True, "record": {"iterations": ["times", "pricers", "duals"]}}
 
 
 def interpreter(version: int) -> Path:
@@ -28,14 +28,14 @@ def interpreter(version: int) -> Path:
     return ROOT / folder / name
 
 
-def drive(version: int, solomon_5: Path, spec: dict) -> dict:
+def drive(version: int, solomon_5: Path, config: dict) -> dict:
     python = interpreter(version)
 
     if not python.exists():
         pytest.skip(f"{python} does not exist: run scripts/setup_venvs.py")
 
     done = subprocess.run(
-        [str(python), str(DRIVE), str(solomon_5), json.dumps(spec)], capture_output=True, text=True, check=False
+        [str(python), str(DRIVE), str(solomon_5), json.dumps(config)], capture_output=True, text=True, check=False
     )
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout.splitlines()[-1])
@@ -46,7 +46,7 @@ def runs(tmp_path_factory, solomon_5_text):
     folder = tmp_path_factory.mktemp("instance")
     path = folder / "C101_5.txt"
     path.write_text(solomon_5_text, encoding="utf-8")
-    return {version: drive(version, path, SPEC) for version in (1, 2)}
+    return {version: drive(version, path, CONFIG) for version in (1, 2)}
 
 
 @pytest.mark.parametrize("version", [1, 2])
