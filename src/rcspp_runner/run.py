@@ -43,6 +43,9 @@ SOLUTION_FILE = "solution.json"
 LOG_FILE = "log.txt"
 RESULT_FILE = "result.json"
 
+#: Where the run folders go unless told otherwise.
+RUNS = ROOT / "runs"
+
 #: How a run ends, and the exit code of the command that ran it.
 EXIT_CODES = {"finished": 0, "crashed": 1, "interrupted": 1, "refused": 2}
 
@@ -93,7 +96,7 @@ def new_folder(runs: Path, name: str, commit: str | None, dirty: bool | None) ->
 # MARK: Running
 
 
-def run_file(path: Path, runs: Path = ROOT / "runs") -> tuple[Path, str]:
+def run_file(path: Path, runs: Path = RUNS) -> tuple[Path, str]:
     """Runs the file `path` with the rcspp of this environment, in a new folder of `runs`.
 
     Returns the folder and how the run ended (a key of :data:`EXIT_CODES`). A file that is not a run, an instance that

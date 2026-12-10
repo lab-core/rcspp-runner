@@ -27,7 +27,8 @@ it never imports rcspp by path. `.venv-2` also holds the development tools and i
 src/rcspp_runner/     the runner package (src layout)
 examples/             an example matrix file (committed); `generated/` holds the run files made from one (ignored)
 tests/                pytest suite
-scripts/              setup_venvs.py builds both environments from a fresh clone; make_runs.py writes a matrix's run files
+scripts/              setup_venvs.py builds both environments from a fresh clone; make_runs.py writes a matrix's run files,
+                      run_folder.py runs a folder of them
 external/             the two rcspp submodules; never edited, never formatted
 .vscode/              editor settings, shared
 ```
@@ -39,8 +40,10 @@ hostname and the load of the machine.
 
 ```sh
 py -3.14 scripts/setup_venvs.py        # both environments; --recreate rebuilds, --lfs 1 pulls the instances of rcspp-1
-.venv-1/Scripts/python -m rcspp_runner run FILE   # one run, with the rcspp of that environment (.venv-2 too)
+.venv-1/Scripts/python -m rcspp_runner run FILE   # one run, with the rcspp of that environment (.venv-2 too);
+                                                  # --output FOLDER for the folder of the run folders
 .venv-2/Scripts/python scripts/make_runs.py FILE   # the run files of a matrix, into generated/<matrix>/ (--output FOLDER)
+.venv-2/Scripts/python scripts/run_folder.py FOLDER   # each run file of a folder; --repeats N, --python PATH (once per version), --output FOLDER
 .venv-2/Scripts/python -m pytest       # tests (bin/python on Linux and macOS)
 .venv-2/Scripts/pre-commit run --all-files
 .venv-2/Scripts/pyright               # not a hook, but keep it clean
