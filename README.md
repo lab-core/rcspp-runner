@@ -11,8 +11,8 @@ The runner only writes the run folders; what is done with them is up to whoever 
 ## Running
 
 ```sh
-.venv-1/Scripts/python -m rcspp_runner run my-run.yaml
-.venv-2/Scripts/python -m rcspp_runner run my-run.yaml
+.venv-1/Scripts/python scripts/run_file.py my-run.yaml
+.venv-2/Scripts/python scripts/run_file.py my-run.yaml
 ```
 
 The interpreter decides which rcspp runs. Each run writes a folder in `runs/` (ignored by git; `--output FOLDER` puts it

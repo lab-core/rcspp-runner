@@ -8,8 +8,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from write_stamp import main
 
-from rcspp_runner.__main__ import main
 from rcspp_runner.stamp import (
     STAMP_NAME,
     StampError,
@@ -186,10 +186,10 @@ def test_stamp_refuses_an_rcspp_outside_the_environment(monkeypatch, tmp_path):
         installed_rcspp()
 
 
-def test_stamp_command(tree, monkeypatch, tmp_path, capsys):
+def test_the_command_writes_the_stamp(tree, monkeypatch, tmp_path, capsys):
     monkeypatch.setattr("sys.prefix", str(tmp_path))
     monkeypatch.setattr("rcspp_runner.stamp.installed_rcspp", lambda: tmp_path)
 
-    assert main(["stamp", str(tree)]) == 0
+    assert main([str(tree)]) == 0
     assert "dirty: False" in capsys.readouterr().out
     assert (tmp_path / STAMP_NAME).is_file()

@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from run_folder import main, run_command
+from run_folder import RUN_FILE, main, run_command
 
 
 @pytest.fixture
@@ -39,7 +39,7 @@ def test_the_runs_are_repeats_then_files_then_interpreters(folder, commands, cap
     assert [(command[0], Path(command[-1]).name) for command in commands] == [
         (python, name) for _ in range(2) for name in ("a.yaml", "b.yml", "c.yaml") for python in ("p1", "p2")
     ]
-    assert commands[0] == ["p1", "-m", "rcspp_runner", "run", str((folder / "a.yaml").resolve())]
+    assert commands[0] == ["p1", str(RUN_FILE), str((folder / "a.yaml").resolve())]
     assert "12 of 12 runs finished" in capsys.readouterr().out
 
 

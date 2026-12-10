@@ -5,7 +5,7 @@
 
 ``python scripts/run_folder.py FOLDER [--repeats N] [--python PATH ...] [--output OUT]``. Every ``.yml`` and ``.yaml``
 file of FOLDER (not its subfolders) is run N times with each interpreter given (``--python`` more than once, one
-environment each; the interpreter that runs this script by default), as ``PATH -m rcspp_runner run FILE``. The order is
+environment each; the interpreter that runs this script by default), as ``PATH scripts/run_file.py FILE``. The order is
 the repeats outermost, then the files, then the interpreters innermost, so the runs of one file on each version are
 close in time. The run folders are the runner's own, one new ``-r<k>`` each, in ``runs/`` or in OUT.
 
@@ -23,6 +23,9 @@ from rcspp_runner.run import EXIT_CODES
 
 #: The extensions of a run file.
 SUFFIXES = (".yml", ".yaml")
+
+#: The script that runs one file, beside this one.
+RUN_FILE = Path(__file__).resolve().with_name("run_file.py")
 
 
 def run_command(command: list[str]) -> int:
@@ -83,7 +86,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"[{started}/{total}] {what}", flush=True)
 
                     try:
-                        code = run_command([python, "-m", "rcspp_runner", "run", str(file.resolve()), *output])
+                        code = run_command([python, str(RUN_FILE), str(file.resolve()), *output])
                     except KeyboardInterrupt:
                         failed.append(f"interrupted: {what}")
                         raise

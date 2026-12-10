@@ -92,7 +92,7 @@ def main():
         # MARK: Check
         # rcspp does not carry its commit, so the runner writes a stamp next to the environment: the commit, the
         # changes since it, and a digest of the files just installed. It also checks that rcspp is the environment's.
-        run([python, "-m", "rcspp_runner", "stamp", f"external/rcspp-{version}"])
+        run([python, ROOT / "scripts" / "write_stamp.py", f"external/rcspp-{version}"])
         commit = json.loads((venv / "rcspp-commit.json").read_text())["commit"]
 
         probe = subprocess.run([str(python), "-I", "-c", PROBE], capture_output=True, text=True)

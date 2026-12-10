@@ -5,7 +5,7 @@
 
 rcspp carries neither its commit nor a build stamp, and the install is a copy of a submodule's tree made at build time:
 git at run time would describe the tree, not the code that runs. So the setup writes a stamp next to the environment
-(``rcspp-commit.json``, by ``python -m rcspp_runner stamp``), and a run checks the stamp against the files installed.
+(``rcspp-commit.json``, by ``scripts/write_stamp.py``), and a run checks the stamp against the files installed.
 """
 
 import hashlib

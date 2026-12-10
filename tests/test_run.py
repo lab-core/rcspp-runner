@@ -171,18 +171,18 @@ def test_each_environment_runs_the_same_file(tmp_path, solomon_5, version):
 
     path = write_run(tmp_path, solomon_5)
     done = subprocess.run(
-        [str(python), str(Path(__file__).parent / "run_in_env.py"), str(path), str(tmp_path / "runs")],
+        [str(python), str(ROOT / "scripts" / "run_file.py"), str(path), "--output", str(tmp_path / "runs")],
         capture_output=True,
         text=True,
         check=False,
     )
     assert done.returncode == 0, done.stderr
-    ran = json.loads(done.stdout.splitlines()[-1])
-    metadata = read_json(Path(ran["folder"]) / "metadata.json")
+    outcome, _, ran = done.stdout.splitlines()[-1].partition(": ")
+    metadata = read_json(Path(ran) / "metadata.json")
     stamp = read_json(ROOT / folder / "rcspp-commit.json")
 
-    assert ran["outcome"] == "finished"
+    assert outcome == "finished"
     assert metadata["source"]["commit"] == stamp["commit"]
     assert metadata["source"]["stamp_matches_install"] is True
     assert metadata["config_digest"] == config_digest(read_config(path))
-    assert read_json(Path(ran["folder"]) / "result.json")["status"] == "Optimal"
+    assert read_json(Path(ran) / "result.json")["status"] == "Optimal"
