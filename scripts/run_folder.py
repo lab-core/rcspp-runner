@@ -21,6 +21,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from run_file import positive_int
+
 from rcspp_runner.run import EXIT_CODES
 
 #: The extensions of a run file.
@@ -48,16 +50,6 @@ def run_command(command: list[str], timeout: float | None = None) -> int:
 
 
 # MARK: The command
-
-
-def positive_int(text: str) -> int:
-    """A whole number of at least 1, for an argument's ``type``; what is not a number is argparse's own error."""
-    number = int(text)
-
-    if number < 1:
-        raise argparse.ArgumentTypeError(f"expected at least 1, got {number}")
-
-    return number
 
 
 def positive_seconds(text: str) -> float:

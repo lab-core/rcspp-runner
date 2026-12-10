@@ -77,10 +77,23 @@ def write_json(path: Path, data: Any) -> None:
             time.sleep(REPLACE_PAUSE_SECONDS)
 
 
-def new_folder(runs: Path, name: str, commit: str | None, dirty: bool | None) -> Path:
-    """A new folder ``<name>-<commit>-r<k>`` in `runs`, with the first free ``k``: a run never overwrites another."""
+def new_folder(runs: Path, name: str, commit: str | None, dirty: bool | None, round_number: int | None = None) -> Path:
+    """A new folder ``<name>-<commit>-r<k>`` in `runs`: ``k`` is `round_number` when it is given, and a folder that
+    exists is an error; otherwise it is the first free ``k``. A run never overwrites another.
+    """
     runs.mkdir(parents=True, exist_ok=True)
     label = f"{name}-{commit[:9] if commit else 'nocommit'}{'-dirty' if dirty else ''}"
+
+    if round_number is not None:
+        folder = runs / f"{label}-r{round_number}"
+
+        try:
+            folder.mkdir()
+        except FileExistsError:
+            raise FileExistsError(f"{folder} already exists") from None
+
+        return folder
+
     number = 1
 
     while True:
@@ -96,11 +109,12 @@ def new_folder(runs: Path, name: str, commit: str | None, dirty: bool | None) ->
 # MARK: Running
 
 
-def run_file(path: Path, runs: Path = RUNS) -> tuple[Path, str]:
-    """Runs the file `path` with the rcspp of this environment, in a new folder of `runs`.
+def run_file(path: Path, runs: Path = RUNS, round_number: int | None = None) -> tuple[Path, str]:
+    """Runs the file `path` with the rcspp of this environment, in a new folder of `runs`: the round `round_number`
+    when it is given (see :func:`new_folder`), otherwise the first free one.
 
     Returns the folder and how the run ended (a key of :data:`EXIT_CODES`). A file that is not a run, an instance that
-    is not found or an rcspp that cannot be identified raise before any folder is made.
+    is not found, an rcspp that cannot be identified or a round that exists raise before the run starts.
     """
     # Everything that can refuse the run comes first: no folder is made for it.
     config = read_config(path)
@@ -109,7 +123,7 @@ def run_file(path: Path, runs: Path = RUNS) -> tuple[Path, str]:
     instance = read_solomon(instance_path)
     driver = load_driver()
 
-    folder = new_folder(runs, config.name, source["commit"], source["uncommitted_changes"])
+    folder = new_folder(runs, config.name, source["commit"], source["uncommitted_changes"], round_number)
     (folder / RUN_FILE).write_bytes(path.read_bytes())
     metadata: dict[str, Any] = {
         "outcome": "running",

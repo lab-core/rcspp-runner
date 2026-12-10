@@ -86,6 +86,29 @@ def test_a_run_never_overwrites_another(tmp_path, solomon_5):
     assert second.name.endswith("-r2")
 
 
+def test_a_given_round_names_the_folder(tmp_path, solomon_5):
+    path = write_run(tmp_path, solomon_5)
+    runs = tmp_path / "runs"
+    first, _ = run_file(path, runs, round_number=3)
+    second, _ = run_file(path, runs)
+
+    assert first.name.endswith("-r3")
+    assert second.name.endswith("-r1")
+
+
+def test_a_round_that_exists_is_an_error_and_leaves_it_alone(tmp_path, solomon_5):
+    path = write_run(tmp_path, solomon_5)
+    runs = tmp_path / "runs"
+    first, _ = run_file(path, runs, round_number=2)
+    before = (first / "metadata.json").read_bytes()
+
+    with pytest.raises(FileExistsError, match="already exists"):
+        run_file(path, runs, round_number=2)
+
+    assert (first / "metadata.json").read_bytes() == before
+    assert sorted(folder.name for folder in runs.iterdir()) == [first.name]
+
+
 def test_what_the_config_leaves_out_is_not_written(tmp_path, solomon_5):
     path = write_run(tmp_path, solomon_5, "record: {iterations: false, solution: false, process: false}\n")
     path.write_text(path.read_text().replace("record: {log_frequency: 1}\n", ""))

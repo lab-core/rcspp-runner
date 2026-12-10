@@ -21,7 +21,8 @@ then run it with either version:
 ```
 
 The run is written in a new folder of `runs/` (ignored by git). `--output FOLDER` puts it in another one, which may
-already hold other runs. The exit code is 0 for a finished run, 1 for a crash or an interrupt, and 2 for a run this
+already hold other runs. `--round K` names the folder's round (`-r<K>`) instead of taking the first free one, and refuses
+a round that exists. The exit code is 0 for a finished run, 1 for a crash or an interrupt, and 2 for a run this
 rcspp cannot honour or a file that is not a run.
 
 **A matrix.** A matrix is a base run and a few axes, and its runs are the combinations of the axes' values
