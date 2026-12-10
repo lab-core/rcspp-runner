@@ -18,13 +18,14 @@ keeps one of the two APIs needs no new driver.
 A driver builds the run a config describes with the classes of the rcspp its environment holds, runs it, and hands back
 plain data. Every driver has the same function::
 
-    run(config, instance, graph, emit) -> {"result": {...}, "solution": {...}}
+    run(config, instance, graph, emit) -> {"result": {...}, "solution": {...}, "call_seconds": float}
 
 ``emit(line)`` is called with one dict per iteration, while the run goes on (the core line of ``iterations.jsonl``, and
 the groups ``config.record.iterations`` asks for); it is not called when the config asks for no iteration file.
 ``result`` holds the fields of :data:`rcspp_runner.result.RESULT_FIELDS`. ``solution`` is ``solution.json``'s content:
 ``lp`` (the last LP: its objective, the columns with a value and the duals), ``lp_missing`` (why there is none), and
-``integer`` when the integer solve ran.
+``integer`` when the integer solve ran. ``call_seconds`` is the runner's own wall clock around the library's call (the
+loop and, when asked, the integer solve): the metadata keeps it beside the library's seconds in ``result``.
 
 A driver raises :class:`rcspp_runner.result.RunError` for a config its version cannot honour.
 """

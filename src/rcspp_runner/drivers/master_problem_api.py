@@ -172,9 +172,11 @@ def run(
 
     started = time.perf_counter()
     outcome = loop.run()
-    solve_seconds = time.perf_counter() - started
+    call_seconds = time.perf_counter() - started
 
+    # The loop's own seconds are the library's: its integer solve is a call of its own, timed below.
     statistics = outcome.statistics
+    solve_seconds = statistics.total_seconds
     added = statistics.relaxation_seconds + statistics.column_add_seconds
     result = new_result(
         status=outcome.status.name,
@@ -213,6 +215,7 @@ def run(
         started = time.perf_counter()
         status = loop.solve_restricted_master_integer()
         integer_seconds = time.perf_counter() - started
+        call_seconds += integer_seconds
         integer_objective = solver.objective()
         found = math.isfinite(integer_objective)
         result["integer_status"] = status.name
@@ -223,4 +226,4 @@ def run(
         if record.solution and found:
             solution["integer"] = {"objective": integer_objective, "columns": used_columns(master, solver)}
 
-    return {"result": result, "solution": solution}
+    return {"result": result, "solution": solution, "call_seconds": call_seconds}

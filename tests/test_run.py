@@ -70,6 +70,7 @@ def test_a_finished_run(tmp_path, solomon_5):
     assert metadata["versions"]["highspy"]
     assert metadata["load"]["samples"] >= 2
     assert metadata["wall_seconds"] > 0
+    assert 0 < metadata["call_seconds"] <= metadata["wall_seconds"]
     assert len(metadata["runner"]["commit"]) == 40
 
     # result.json comes last: after the final metadata.

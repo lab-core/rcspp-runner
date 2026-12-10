@@ -97,12 +97,40 @@ def test_the_two_versions_run_the_same_loop(runs):
         assert first["duals"] == pytest.approx(second["duals"], abs=1e-9)
 
 
+@pytest.mark.parametrize("version", [1, 2])
+def test_each_driver_gives_every_second_with_the_same_meaning(runs, version):
+    result = runs[version]["result"]
+    seconds = (
+        "master_seconds",
+        "master_and_add_seconds",
+        "column_add_seconds",
+        "pricing_seconds",
+        "pricer_call_seconds",
+        "search_seconds",
+        "other_seconds",
+        "overhead_seconds",
+        "solve_seconds",
+    )
+
+    assert all(result[name] is not None for name in seconds)
+    assert runs[version]["call_seconds"] >= result["solve_seconds"] + result["integer_seconds"]
+
+    # The old names, the old meanings: the pricing seconds hold the column adds, the overhead is what the LP solves
+    # and the searches leave.
+    assert result["master_and_add_seconds"] == pytest.approx(result["master_seconds"] + result["column_add_seconds"])
+    assert result["pricing_seconds"] == pytest.approx(result["pricer_call_seconds"] + result["column_add_seconds"])
+    assert result["overhead_seconds"] == pytest.approx(
+        result["solve_seconds"] - result["master_seconds"] - result["search_seconds"]
+    )
+    assert result["other_seconds"] == pytest.approx(
+        result["solve_seconds"] - result["master_seconds"] - result["pricing_seconds"]
+    )
+    assert result["search_seconds"] <= result["pricer_call_seconds"]
+
+
 def test_the_old_version_gives_what_only_it_can(runs):
     older, newer = runs[1]["result"], runs[2]["result"]
 
-    assert older["master_seconds"] is not None and newer["master_seconds"] is None
-    assert older["pricing_seconds"] is not None and newer["pricing_seconds"] is None
-    assert older["overhead_seconds"] is not None and newer["overhead_seconds"] is None
     assert older["lower_bound"] is not None and newer["lower_bound"] is None
 
 

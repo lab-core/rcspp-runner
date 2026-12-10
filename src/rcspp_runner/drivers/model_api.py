@@ -105,11 +105,12 @@ def iteration_line(info: IterationInfo, groups: tuple[str, ...], starting: int) 
     }
 
     if "times" in groups:
-        line["relaxation_seconds"] = None
-        line["pricing_seconds"] = None
+        # The old names keep their old meaning: the pricing seconds of the older API hold the column adds.
+        line["relaxation_seconds"] = info.master_seconds
+        line["pricing_seconds"] = info.pricing_seconds + info.column_add_seconds
         line["search_seconds"] = sum(stage.seconds for pricer in info.pricers for stage in pricer.stages)
-        line["column_add_seconds"] = None
-        line["master_and_add_seconds"] = info.master_seconds
+        line["column_add_seconds"] = info.column_add_seconds
+        line["master_and_add_seconds"] = info.master_seconds + info.column_add_seconds
         line["pricer_call_seconds"] = info.pricing_seconds
 
     if "pricers" in groups:
@@ -180,12 +181,11 @@ def run(
     pricer = graph_pricer(config, graph)
 
     # The hook is set only when something needs the iterations: a timing run without a file has none.
-    seen: dict[str, Any] = {"search_seconds": 0.0, "objective": None, "duals": None}
+    seen: dict[str, Any] = {"objective": None, "duals": None}
 
     def on_iteration(info: IterationInfo) -> None:
         seen["objective"] = info.objective
         seen["duals"] = info.duals
-        seen["search_seconds"] += sum(stage.seconds for pricer in info.pricers for stage in pricer.stages)
 
         if record.iterations is not None:
             emit(iteration_line(info, record.iterations, len(instance.customers) - 1))
@@ -203,21 +203,28 @@ def run(
 
     started = time.perf_counter()
     outcome = cg.run(solve_integer=config.solve_integer)
-    seconds = time.perf_counter() - started
+    call_seconds = time.perf_counter() - started
 
-    # The loop's own seconds: the integer solve is inside run(), and apart.
+    # The library's seconds: the loop's own (the integer solve is inside run(), and apart), the LP solves, the column
+    # adds, the pricers' calls and their searches. The old names keep their old meaning: the pricing seconds of the
+    # older API hold the column adds.
     statistics = outcome.statistics
-    solve_seconds = seconds - statistics.integer_seconds
+    solve_seconds = statistics.total_seconds
+    pricing_seconds = statistics.pricing_seconds + statistics.column_add_seconds
     result = new_result(
         status=outcome.status.name,
         objective=outcome.objective,
         iterations=outcome.iterations,
         columns=statistics.generated_columns,
         artificial_columns=0,
-        master_and_add_seconds=statistics.master_seconds,
+        master_seconds=statistics.master_seconds,
+        master_and_add_seconds=statistics.master_seconds + statistics.column_add_seconds,
+        column_add_seconds=statistics.column_add_seconds,
+        pricing_seconds=pricing_seconds,
         pricer_call_seconds=statistics.pricing_seconds,
-        search_seconds=seen["search_seconds"] if hooked else None,
-        other_seconds=solve_seconds - statistics.master_seconds - statistics.pricing_seconds,
+        search_seconds=statistics.search_seconds,
+        other_seconds=solve_seconds - statistics.master_seconds - pricing_seconds,
+        overhead_seconds=solve_seconds - statistics.master_seconds - statistics.search_seconds,
         solve_seconds=solve_seconds,
     )
 
@@ -237,7 +244,7 @@ def run(
     solution: dict[str, Any] = {}
 
     if not record.solution:
-        return {"result": result, "solution": solution}
+        return {"result": result, "solution": solution, "call_seconds": call_seconds}
 
     if outcome.status not in LP_READABLE:
         solution["lp"] = None
@@ -259,7 +266,7 @@ def run(
             "columns": used_columns(model, cg, instance, graph),
         }
 
-    return {"result": result, "solution": solution}
+    return {"result": result, "solution": solution, "call_seconds": call_seconds}
 
 
 def _list(duals: Any) -> list[float] | None:

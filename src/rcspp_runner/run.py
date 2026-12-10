@@ -157,6 +157,7 @@ def run_file(path: Path, runs: Path = RUNS) -> tuple[Path, str]:
         given = driver.run(config, instance, graph, emit)
         result = given["result"]
         solution = given["solution"]
+        metadata["call_seconds"] = given["call_seconds"]
 
         if config.record.process:
             result.update(measure_process())

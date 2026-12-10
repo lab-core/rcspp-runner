@@ -52,7 +52,7 @@ folders of the whole batch one place.
 | File               | What                                                                                  |
 | ------------------ | ------------------------------------------------------------------------------------- |
 | `run.yaml`         | the file as it was                                                                    |
-| `metadata.json`    | the rcspp commit, the versions, the machine and its load, the config and its digest   |
+| `metadata.json`    | the rcspp commit, the versions, the machine and its load, the config and its digest, the run's `wall_seconds` and the library call's `call_seconds` |
 | `iterations.jsonl` | one line per iteration, as `record.iterations` asks                                   |
 | `solution.json`    | the last LP's solution, and the integer one when it was solved                        |
 | `log.txt`          | the log                                                                               |

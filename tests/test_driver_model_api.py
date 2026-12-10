@@ -33,10 +33,11 @@ def test_a_run_ends_optimal_with_its_lines(solomon_5):
     assert result["iterations"] == len(lines) >= 1
     assert result["lower_bound"] is None
     assert result["artificial_columns"] == 0
-    assert result["master_seconds"] is None
-    assert result["pricing_seconds"] is None
+    assert result["master_seconds"] > 0
+    assert result["column_add_seconds"] > 0
     assert result["pricer_call_seconds"] > 0
-    assert result["master_and_add_seconds"] > 0
+    assert result["search_seconds"] > 0
+    assert result["overhead_seconds"] is not None
     assert result["integer_status"] is None
     assert result["gap"] is None
     assert result["solve_seconds"] > 0
@@ -51,8 +52,9 @@ def test_the_groups_asked_for(solomon_5):
     _, lines = solve(solomon_5, record={"iterations": ["times", "pricers", "duals"]})
     line = lines[0]
 
-    assert line["relaxation_seconds"] is None
-    assert line["master_and_add_seconds"] >= 0
+    assert line["relaxation_seconds"] >= 0
+    assert line["master_and_add_seconds"] == pytest.approx(line["relaxation_seconds"] + line["column_add_seconds"])
+    assert line["pricing_seconds"] == pytest.approx(line["pricer_call_seconds"] + line["column_add_seconds"])
     assert line["pricers"][0]["stages"][0]["extended_labels"] > 0
     assert len(line["duals"]) == 5
 
@@ -111,7 +113,7 @@ def test_no_hook_when_nothing_needs_the_iterations(solomon_5):
     assert lines == []
     assert outcome["solution"] == {}
     assert outcome["result"]["status"] == "Optimal"
-    assert outcome["result"]["search_seconds"] is None
+    assert outcome["result"]["search_seconds"] > 0
 
 
 def test_a_stage_with_engine_parameters(solomon_5):
