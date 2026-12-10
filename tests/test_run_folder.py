@@ -3,7 +3,9 @@
 #  SPDX-License-Identifier: MIT
 """The batch, ``scripts/run_folder.py``: what it runs, in which order, and what it does when a run does not finish."""
 
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -27,7 +29,7 @@ def commands(monkeypatch) -> list[list[str]]:
     """Every command the batch starts, instead of running it; each one finishes, and every interpreter is found."""
     started: list[list[str]] = []
 
-    monkeypatch.setattr("run_folder.run_command", lambda command: started.append(command) or 0)
+    monkeypatch.setattr("run_folder.run_command", lambda command, timeout=None: started.append(command) or 0)
     monkeypatch.setattr("run_folder.shutil.which", lambda python: python)
     return started
 
@@ -54,6 +56,42 @@ def test_without_an_output_the_runs_get_none(folder, commands):
     assert all("--output" not in command for command in commands)
 
 
+def test_the_timeout_is_given_to_every_run(folder, monkeypatch):
+    given: list[float | None] = []
+
+    monkeypatch.setattr("run_folder.run_command", lambda command, timeout=None: given.append(timeout) or 0)
+
+    assert main([str(folder), "--timeout", "90"]) == 0
+    assert given == [90.0] * 3
+
+    given.clear()
+
+    assert main([str(folder)]) == 0
+    assert given == [None] * 3
+
+
+def test_a_run_that_is_killed_does_not_stop_the_batch(folder, monkeypatch, capsys):
+    started: list[list[str]] = []
+
+    def run(command, timeout=None):
+        started.append(command)
+
+        if len(started) == 2:
+            raise subprocess.TimeoutExpired(command, 5.0)
+
+        return 0
+
+    monkeypatch.setattr("run_folder.run_command", run)
+
+    assert main([str(folder), "--timeout", "5"]) == 1
+    assert len(started) == 3
+
+    out = capsys.readouterr().out
+
+    assert "2 of 3 runs finished" in out
+    assert "killed after 5 s: b.yml with" in out
+
+
 def test_the_default_is_one_run_with_this_interpreter(folder, commands):
     assert main([str(folder)]) == 0
     assert [command[0] for command in commands] == [sys.executable] * 3
@@ -63,7 +101,7 @@ def test_a_run_that_does_not_finish_does_not_stop_the_batch(folder, monkeypatch,
     codes = iter([1, 0, 2])
     started: list[list[str]] = []
 
-    monkeypatch.setattr("run_folder.run_command", lambda command: started.append(command) or next(codes))
+    monkeypatch.setattr("run_folder.run_command", lambda command, timeout=None: started.append(command) or next(codes))
 
     assert main([str(folder)]) == 1
     assert len(started) == 3
@@ -79,7 +117,7 @@ def test_a_run_that_does_not_finish_does_not_stop_the_batch(folder, monkeypatch,
 def test_ctrl_c_stops_the_batch_after_the_run_in_progress(folder, monkeypatch, capsys):
     started: list[list[str]] = []
 
-    def run(command):
+    def run(command, timeout=None):
         started.append(command)
 
         if len(started) == 2:
@@ -122,6 +160,16 @@ def test_the_options_default_to_one_repeat_this_interpreter_and_runs(folder):
     assert (args.repeats, args.python, args.output) == (1, None, None)
 
 
+@pytest.mark.parametrize("seconds", ["0", "-3", "soon"])
+def test_a_timeout_that_is_not_a_positive_number_is_refused(folder, commands, capsys, seconds):
+    with pytest.raises(SystemExit) as error:
+        main([str(folder), "--timeout", seconds])
+
+    assert error.value.code == 2
+    assert "--timeout" in capsys.readouterr().err
+    assert commands == []
+
+
 @pytest.mark.parametrize("repeats", ["0", "-2", "many"])
 def test_a_repeat_count_that_is_not_a_positive_whole_number_is_refused(folder, commands, capsys, repeats):
     with pytest.raises(SystemExit) as error:
@@ -130,6 +178,19 @@ def test_a_repeat_count_that_is_not_a_positive_whole_number_is_refused(folder, c
     assert error.value.code == 2
     assert "--repeats" in capsys.readouterr().err
     assert commands == []
+
+
+def test_a_command_past_its_timeout_is_killed():
+    started = time.perf_counter()
+
+    with pytest.raises(subprocess.TimeoutExpired):
+        run_command([sys.executable, "-c", "import time; time.sleep(60)"], timeout=0.5)
+
+    assert time.perf_counter() - started < 30
+
+
+def test_a_command_within_its_timeout_gives_its_exit_code():
+    assert run_command([sys.executable, "-c", "raise SystemExit(4)"], timeout=60) == 4
 
 
 def test_a_command_gives_its_exit_code():

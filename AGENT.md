@@ -45,7 +45,7 @@ py -3.14 scripts/setup_venvs.py        # both environments; --recreate rebuilds,
 .venv-1/Scripts/python scripts/run_file.py FILE   # one run, with the rcspp of that environment (.venv-2 too);
                                                   # --output FOLDER for the folder of the run folders
 .venv-2/Scripts/python scripts/make_runs.py FILE   # the run files of a matrix, into generated/<matrix>/ (--output FOLDER)
-.venv-2/Scripts/python scripts/run_folder.py FOLDER   # each run file of a folder; --repeats N, --python PATH (once per version), --output FOLDER
+.venv-2/Scripts/python scripts/run_folder.py FOLDER   # each run file of a folder; --repeats N, --python PATH (once per version), --output FOLDER, --timeout SECONDS
 .venv-2/Scripts/python -m pytest       # tests (bin/python on Linux and macOS)
 .venv-2/Scripts/pre-commit run --all-files
 .venv-2/Scripts/pyright               # not a hook, but keep it clean

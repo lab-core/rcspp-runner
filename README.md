@@ -45,7 +45,8 @@ interpreter, one subprocess each:
 
 The repeats are outermost and the interpreters innermost, so the runs of one file on each version are close in time. A
 run that does not finish does not stop the batch; the exit code is 1 if any did not. `--output FOLDER` gives the run
-folders of the whole batch one place.
+folders of the whole batch one place, and `--timeout SECONDS` kills a run that is still going after that long (set it
+above the run's own `limits.timeout_s`), which leaves a folder without a `result.json`.
 
 **A run folder** is named `<name>-<commit>-r<k>` and holds:
 
