@@ -253,13 +253,17 @@ def write_runs(path: Path, folder: Path | None = None) -> list[Path]:
 # MARK: The command
 
 
-def main(argv: list[str] | None = None) -> int:
+def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="make_runs.py", description=__doc__)
     parser.add_argument("matrix", type=Path, help="the YAML file of the matrix")
     parser.add_argument(
         "--output", type=Path, help="the folder to write the run files into (default: generated/<matrix>/)"
     )
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = make_parser().parse_args(argv)
 
     try:
         runs = write_runs(args.matrix, args.output)

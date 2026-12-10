@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from run_folder import RUN_FILE, main, run_command
+from run_folder import RUN_FILE, main, make_parser, run_command
 
 
 @pytest.fixture
@@ -116,11 +116,19 @@ def test_an_interpreter_that_is_not_found_is_refused_before_any_run(folder, comm
     assert "--python gone: not found" in capsys.readouterr().err
 
 
-def test_fewer_than_one_repeat_is_refused(folder, commands):
+def test_the_options_default_to_one_repeat_this_interpreter_and_runs(folder):
+    args = make_parser().parse_args([str(folder)])
+
+    assert (args.repeats, args.python, args.output) == (1, None, None)
+
+
+@pytest.mark.parametrize("repeats", ["0", "-2", "many"])
+def test_a_repeat_count_that_is_not_a_positive_whole_number_is_refused(folder, commands, capsys, repeats):
     with pytest.raises(SystemExit) as error:
-        main([str(folder), "--repeats", "0"])
+        main([str(folder), "--repeats", repeats])
 
     assert error.value.code == 2
+    assert "--repeats" in capsys.readouterr().err
     assert commands == []
 
 

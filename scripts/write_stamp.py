@@ -13,11 +13,17 @@ from pathlib import Path
 
 from rcspp_runner.stamp import write_stamp
 
+# MARK: The command
 
-def main(argv: list[str] | None = None) -> int:
+
+def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="write_stamp.py", description=__doc__)
     parser.add_argument("submodule", type=Path, help="the git tree of rcspp, e.g. external/rcspp-1")
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = make_parser().parse_args(argv)
 
     stamp = write_stamp(args.submodule)
     print(f"stamp: {stamp['commit'][:9]}, dirty: {stamp['dirty']}")

@@ -28,6 +28,9 @@ SUFFIXES = (".yml", ".yaml")
 RUN_FILE = Path(__file__).resolve().with_name("run_file.py")
 
 
+# MARK: A run
+
+
 def run_command(command: list[str]) -> int:
     """Runs a command with this terminal's output and returns its exit code. On Ctrl-C it waits for the command, which
     got the same Ctrl-C and writes its interrupted record, and raises the interrupt."""
@@ -35,20 +38,34 @@ def run_command(command: list[str]) -> int:
         return process.wait()
 
 
-def main(argv: list[str] | None = None) -> int:
+# MARK: The command
+
+
+def positive_int(text: str) -> int:
+    """A whole number of at least 1, for an argument's ``type``; what is not a number is argparse's own error."""
+    number = int(text)
+
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"expected at least 1, got {number}")
+
+    return number
+
+
+def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="run_folder.py", description=__doc__)
     parser.add_argument("folder", type=Path, help="the folder of run files")
-    parser.add_argument("--repeats", type=int, default=1, help="how many times each file is run (default: 1)")
+    parser.add_argument("--repeats", type=positive_int, default=1, help="how many times each file is run (default: 1)")
     parser.add_argument(
         "--python",
         action="append",
         help="an interpreter to run each file with; give it once for each environment (default: this one)",
     )
     parser.add_argument("--output", type=Path, help="the folder that holds the run folders (default: runs/)")
-    args = parser.parse_args(argv)
+    return parser
 
-    if args.repeats < 1:
-        parser.error("--repeats: expected at least 1")
+
+def main(argv: list[str] | None = None) -> int:
+    args = make_parser().parse_args(argv)
 
     files = sorted(file for file in args.folder.iterdir() if file.suffix in SUFFIXES) if args.folder.is_dir() else []
 

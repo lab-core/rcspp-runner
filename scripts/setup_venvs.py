@@ -38,12 +38,21 @@ def run(command, cwd=ROOT, env=None):
     subprocess.run([str(part) for part in command], cwd=cwd, env=env, check=True)
 
 
-def main():
-    # MARK: Arguments
+# MARK: Arguments
+
+
+def make_parser():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--lfs", type=int, choices=VERSIONS, default=2, help="the submodule whose LFS files are pulled")
     parser.add_argument("--recreate", action="store_true", help="delete and rebuild the environments")
-    args = parser.parse_args()
+    return parser
+
+
+# MARK: The setup
+
+
+def main(argv=None):
+    args = make_parser().parse_args(argv)
 
     # MARK: Preflight
     if sys.version_info < (3, 14):
@@ -58,6 +67,7 @@ def main():
     # is not needed: the build gets pybind11 from its own build requirements.
     print("\n==> Submodules")
     skip_lfs = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1"}
+
     if os.name == "nt":
         run(["git", "config", "core.longpaths", "true"])
 
@@ -68,6 +78,7 @@ def main():
     # MARK: Environments
     commits = {}
     exposed = {}
+
     for version in VERSIONS:
         print(f"\n==> .venv-{version}")
         source = ROOT / "external" / f"rcspp-{version}"
@@ -96,10 +107,12 @@ def main():
         commit = json.loads((venv / "rcspp-commit.json").read_text())["commit"]
 
         probe = subprocess.run([str(python), "-I", "-c", PROBE], capture_output=True, text=True)
+
         if probe.returncode != 0:
             sys.exit(f".venv-{version} cannot import rcspp and rcspp.column_generation:\n{probe.stderr}")
 
         report = json.loads(probe.stdout.strip().splitlines()[-1])
+
         if venv.resolve() not in Path(report["file"]).resolve().parents:
             sys.exit(f".venv-{version} imports rcspp from {report['file']}, outside the environment")
 
@@ -112,12 +125,14 @@ def main():
 
     # MARK: Report
     print("\n==> Report")
+
     for version in VERSIONS:
         print(f".venv-{version}: rcspp {commits[version][:9]}  {exposed[version]['file']}")
         print(f"  rcspp: {' '.join(exposed[version]['rcspp'])}")
         print(f"  rcspp.column_generation: {' '.join(exposed[version]['column_generation'])}")
 
     first, second = exposed[VERSIONS[0]], exposed[VERSIONS[1]]
+
     for key in ("rcspp", "column_generation"):
         only_first = sorted(set(first[key]) - set(second[key]))
         only_second = sorted(set(second[key]) - set(first[key]))

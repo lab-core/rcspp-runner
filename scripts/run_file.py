@@ -16,12 +16,18 @@ from rcspp_runner.config import ConfigError
 from rcspp_runner.run import EXIT_CODES, RUNS, run_file
 from rcspp_runner.stamp import StampError
 
+# MARK: The command
 
-def main(argv: list[str] | None = None) -> int:
+
+def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="run_file.py", description=__doc__)
     parser.add_argument("file", type=Path, help="the YAML file of one run")
     parser.add_argument("--output", type=Path, help="the folder that holds the run folders (default: runs/)")
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = make_parser().parse_args(argv)
 
     try:
         folder, outcome = run_file(args.file, args.output or RUNS)
