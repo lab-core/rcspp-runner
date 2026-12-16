@@ -6,37 +6,48 @@ and working style of its owner. `CLAUDE.md` points here.
 ## What the repository is
 
 One YAML-driven runner for rcspp column generation runs. One YAML file describes exactly one run, and the runner
-records the metadata (rcspp commit, versions, machine, load), the result and a log. Its first job is to run the same
-runs on two versions of rcspp and compare them, on the same machine: equal iterations and LP values.
+records the metadata (rcspp commit, versions, machine, load), the result and a log. It is a runner: it runs one file
+in the environment it is started from and reads nothing back. Two versions of rcspp are installed side by side so that
+the same file can run on either without a rebuild in between.
 
 The runner is pure Python. rcspp itself is compiled (pybind11, C++23, CMake) and lives in two git submodules:
 
 | Path                | Virtual environment | Role                                          |
 | ------------------- | ------------------- | --------------------------------------------- |
-| `external/rcspp-1`  | `.venv-1`           | One version of rcspp (the older, in a comparison) |
+| `external/rcspp-1`  | `.venv-1`           | One version of rcspp (the older, by convention) |
 | `external/rcspp-2`  | `.venv-2`           | Another version of rcspp (the newer)          |
 
-The names are neutral: any two versions can be compared. Each environment holds its submodule's rcspp, built and
+The names are neutral: any two versions can be installed. Each environment holds its submodule's rcspp, built and
 installed, HiGHS, and the runner. The runner imports the rcspp of the environment it runs in and records its commit;
 it never imports rcspp by path. `.venv-2` also holds the development tools and is the editor's interpreter.
 
 ## Layout
 
 ```text
-src/rcspp_runner/     the runner package (src layout)
+src/rcspp_runner/     the runner package (src layout): the logic, no command line
+scripts/              every command: setup_venvs.py (both environments, from a fresh clone), run_file.py (one run),
+                      run_folder.py (a folder of run files, with repeats), make_runs.py (a matrix's run files),
+                      write_stamp.py (an environment's stamp)
+docs/                 usage, the run file and the output (tests check that every command, option, key and field
+                      is described)
+examples/             an example run file and an example matrix (committed); `generated/` holds the run files made
+                      from a matrix (ignored)
 tests/                pytest suite
-scripts/              setup_venvs.py builds both environments from a fresh clone
 external/             the two rcspp submodules; never edited, never formatted
 .vscode/              editor settings, shared
 ```
 
-Run folders and results stay out of git (see `.gitignore`): the repository is public, and a run records the hostname
-and the load of the machine.
+Run folders and generated run files stay out of git (see `.gitignore`): the repository is public, and a run records the
+hostname and the load of the machine.
 
 ## Commands
 
 ```sh
 py -3.14 scripts/setup_venvs.py        # both environments; --recreate rebuilds, --lfs 1 pulls the instances of rcspp-1
+.venv-1/Scripts/python scripts/run_file.py FILE   # one run, with the rcspp of that environment (.venv-2 too);
+                                                  # --output FOLDER for the folder of the run folders
+.venv-2/Scripts/python scripts/make_runs.py FILE   # the run files of a matrix, into generated/<matrix>/ (--output FOLDER)
+.venv-2/Scripts/python scripts/run_folder.py FOLDER   # each run file of a folder; --repeats N, --python PATH (once per version), --output FOLDER, --timeout SECONDS
 .venv-2/Scripts/python -m pytest       # tests (bin/python on Linux and macOS)
 .venv-2/Scripts/pre-commit run --all-files
 .venv-2/Scripts/pyright               # not a hook, but keep it clean

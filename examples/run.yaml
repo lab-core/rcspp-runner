@@ -1,0 +1,69 @@
+# An example run file: one run, every key, each with a valid value. Only `instance` is required; a key the file leaves
+# out takes the default given in its comment. Run it with the interpreter of the environment whose rcspp is wanted:
+#   .venv-2/Scripts/python scripts/run_file.py examples/run.yaml
+# An unknown key, a duplicate key or a value of the wrong kind is refused, with the path of the key.
+
+# The label of the run, its folder's name: letters, digits, dots, dashes and underscores, not starting with one.
+# Default: the file's name.
+name: example
+
+# The instance: a Solomon name, looked for in the instances/ folder of the submodules, or the path of a file.
+instance: C101_25
+
+graph:
+  # The size of the ng-route neighbourhoods; 0 builds the graph without ng-routes. Default: 0.
+  ng_size: 8
+
+master:
+  # The LP solver of the master: highspy or gurobipy. Default: highspy.
+  solver: highspy
+  # The solver's threads. Default: 1.
+  threads: 1
+  # Solver options, passed to the solver as they are; a name or a value it refuses refuses the run. Default: none.
+  options: {random_seed: 0}
+
+pricing:
+  # The pricer's stages, in order. `algorithm` is one of simple, pushing, pulling, greedy, tabu, astar,
+  # bound_guided_greedy, dominance_dive, dominance_tabu, dominance_improving_tabu. Every other key is a field of the
+  # engine's AlgorithmParams (max_solutions, max_iterations, timeout_s, ...), except `direction`: forward, backward or
+  # bidirectional, and the bucket keys: a stage with bucket_width, bucket_resource_pos or sort_resource_pos searches
+  # with buckets (the resources by position in the graph: 0 the cost, 1 the time, 2 the load). A tabu stage needs a
+  # max_iterations. Default: one `simple` stage.
+  #
+  # Here: a tabu search first; when it finds nothing, an exact search forward and backward with buckets of 20 time
+  # units, the two halves meeting at half the depot's closing time (the time is resource 1), at most 1000 columns.
+  stages:
+    - {algorithm: tabu, max_solutions: 20, max_iterations: 1000}
+    - algorithm: simple
+      direction: bidirectional
+      bucket_width: 20
+      bucket_resource_pos: 1
+      half_way_point: 618
+      critical_resource_index: 1
+      max_solutions: 1000
+
+# How the master starts: single-customer, one route to each customer. Default: single-customer.
+start: single-customer
+
+limits:
+  # The most iterations. Default: no limit.
+  max_iterations: 1000
+  # The time limit of the run, in seconds. Default: no limit.
+  timeout_s: 600
+
+# A column improves when its reduced cost is below minus this. Default: 1.0e-9.
+reduced_cost_tolerance: 1.0e-9
+
+# Whether the model is solved with integer columns after the loop. Default: false.
+solve_integer: true
+
+record:
+  # What each line of iterations.jsonl holds besides its core fields: times, pricers, duals. [] for the core fields
+  # only, false for no file. Default: [].
+  iterations: [times, pricers, duals]
+  # Whether solution.json is written. Default: true.
+  solution: true
+  # Whether the process's peak memory and processor time are recorded. Default: true.
+  process: true
+  # A log line every this many iterations; 0 logs nothing. Default: 10.
+  log_frequency: 10

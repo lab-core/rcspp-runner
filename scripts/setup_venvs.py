@@ -38,12 +38,21 @@ def run(command, cwd=ROOT, env=None):
     subprocess.run([str(part) for part in command], cwd=cwd, env=env, check=True)
 
 
-def main():
-    # MARK: Arguments
+# MARK: Arguments
+
+
+def make_parser():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--lfs", type=int, choices=VERSIONS, default=2, help="the submodule whose LFS files are pulled")
     parser.add_argument("--recreate", action="store_true", help="delete and rebuild the environments")
-    args = parser.parse_args()
+    return parser
+
+
+# MARK: The setup
+
+
+def main(argv=None):
+    args = make_parser().parse_args(argv)
 
     # MARK: Preflight
     if sys.version_info < (3, 14):
@@ -58,6 +67,7 @@ def main():
     # is not needed: the build gets pybind11 from its own build requirements.
     print("\n==> Submodules")
     skip_lfs = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1"}
+
     if os.name == "nt":
         run(["git", "config", "core.longpaths", "true"])
 
@@ -68,6 +78,7 @@ def main():
     # MARK: Environments
     commits = {}
     exposed = {}
+
     for version in VERSIONS:
         print(f"\n==> .venv-{version}")
         source = ROOT / "external" / f"rcspp-{version}"
@@ -90,23 +101,18 @@ def main():
         run([python, "-m", "pip", "install", "-e", f"{ROOT}{extra}"])
 
         # MARK: Check
-        # rcspp does not carry its commit, so the build records it next to the environment.
-        commit = subprocess.run(
-            ["git", "rev-parse", "HEAD"], cwd=source, capture_output=True, text=True, check=True
-        ).stdout.strip()
-        describe = subprocess.run(
-            ["git", "describe", "--tags", "--always"], cwd=source, capture_output=True, text=True, check=True
-        ).stdout.strip()
-        (venv / "rcspp-commit.json").write_text(
-            json.dumps({"commit": commit, "describe": describe, "submodule": f"external/rcspp-{version}"}, indent=2)
-            + "\n"
-        )
+        # rcspp does not carry its commit, so the runner writes a stamp next to the environment: the commit, the
+        # changes since it, and a digest of the files just installed. It also checks that rcspp is the environment's.
+        run([python, ROOT / "scripts" / "write_stamp.py", f"external/rcspp-{version}"])
+        commit = json.loads((venv / "rcspp-commit.json").read_text())["commit"]
 
         probe = subprocess.run([str(python), "-I", "-c", PROBE], capture_output=True, text=True)
+
         if probe.returncode != 0:
             sys.exit(f".venv-{version} cannot import rcspp and rcspp.column_generation:\n{probe.stderr}")
 
         report = json.loads(probe.stdout.strip().splitlines()[-1])
+
         if venv.resolve() not in Path(report["file"]).resolve().parents:
             sys.exit(f".venv-{version} imports rcspp from {report['file']}, outside the environment")
 
@@ -119,19 +125,21 @@ def main():
 
     # MARK: Report
     print("\n==> Report")
+
     for version in VERSIONS:
         print(f".venv-{version}: rcspp {commits[version][:9]}  {exposed[version]['file']}")
         print(f"  rcspp: {' '.join(exposed[version]['rcspp'])}")
         print(f"  rcspp.column_generation: {' '.join(exposed[version]['column_generation'])}")
 
     first, second = exposed[VERSIONS[0]], exposed[VERSIONS[1]]
+
     for key in ("rcspp", "column_generation"):
         only_first = sorted(set(first[key]) - set(second[key]))
         only_second = sorted(set(second[key]) - set(first[key]))
         print(f"{key}: only in rcspp-1: {only_first or 'nothing'}; only in rcspp-2: {only_second or 'nothing'}")
 
     if commits[1] == commits[2]:
-        print("warning: both environments report the same rcspp commit, so they do not compare two versions")
+        print("warning: both environments report the same rcspp commit, so they hold one version twice")
 
     print("\nDone. Activate one with .venv-1 or .venv-2 (Scripts/activate on Windows, bin/activate elsewhere).")
 
