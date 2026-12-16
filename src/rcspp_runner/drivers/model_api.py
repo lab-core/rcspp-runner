@@ -99,8 +99,8 @@ def iteration_line(info: IterationInfo, groups: tuple[str, ...], starting: int) 
         "iteration": info.iteration,
         "objective": info.objective,
         "lower_bound": None,
-        "new_columns": info.new_columns,
-        "total_columns": info.total_columns + starting,
+        "new_columns": info.number_of_new_columns,
+        "total_columns": info.number_of_columns + starting,
         "elapsed_seconds": info.elapsed_seconds,
     }
 
@@ -117,16 +117,16 @@ def iteration_line(info: IterationInfo, groups: tuple[str, ...], starting: int) 
         line["pricers"] = [
             {
                 "status": pricer.status.name,
-                "new_columns": pricer.new_columns,
+                "new_columns": pricer.number_of_new_columns,
                 "min_reduced_cost": pricer.min_reduced_cost,
                 "seconds": pricer.seconds,
                 "stages": [
                     {
                         "stage": stage.stage,
                         "status": stage.status.name,
-                        "new_columns": stage.new_columns,
+                        "new_columns": stage.number_of_columns_returned,
                         "seconds": stage.seconds,
-                        "extended_labels": stage.extended_labels,
+                        "extended_labels": stage.number_of_extended_labels,
                     }
                     for stage in pricer.stages
                 ],
@@ -150,7 +150,7 @@ def used_columns(model: Any, cg: ColumnGeneration, instance: Instance, graph: Re
     end = get_sink(instance)
     used: list[dict[str, Any]] = []
     routes = [(position, cost, [0, position + 1, end]) for position, cost in enumerate(starting_costs(instance, graph))]
-    routes += [(column.id, column.cost, column.path_node_ids) for column in cg.columns]
+    routes += [(column.column_id, column.cost, list(column.path_node_ids)) for column in cg.columns]
 
     for identifier, cost, path in routes:
         if abs(values[identifier]) <= ZERO:
@@ -202,7 +202,7 @@ def run(
     cg.add_pricer(pricer)
 
     started = time.perf_counter()
-    outcome = cg.run(solve_integer=config.solve_integer)
+    outcome = cg.run(end_with_mip=config.solve_integer)
     call_seconds = time.perf_counter() - started
 
     # The library's seconds: the loop's own (the integer solve is inside run(), and apart), the LP solves, the column
@@ -214,8 +214,8 @@ def run(
     result = new_result(
         status=outcome.status.name,
         objective=outcome.objective,
-        iterations=outcome.iterations,
-        columns=statistics.generated_columns,
+        iterations=outcome.number_of_iterations,
+        columns=statistics.number_of_generated_columns,
         artificial_columns=0,
         master_seconds=statistics.master_seconds,
         master_and_add_seconds=statistics.master_seconds + statistics.column_add_seconds,
@@ -229,15 +229,15 @@ def run(
     )
 
     # An integer solve that found nothing reports infinity: no objective.
-    integer_objective = outcome.integer_objective
+    integer_objective = outcome.final_mip_objective
 
     if integer_objective is not None and not math.isfinite(integer_objective):
         integer_objective = None
 
     if config.solve_integer:
-        result["integer_status"] = None if outcome.integer_status is None else outcome.integer_status.name
+        result["integer_status"] = None if outcome.final_mip_status is None else outcome.final_mip_status.name
         result["integer_objective"] = integer_objective
-        result["integer_seconds"] = statistics.integer_seconds
+        result["integer_seconds"] = statistics.final_mip_seconds
         result["gap"] = relative_gap(result["status"], result["objective"], integer_objective)
 
     # The solution: the model holds the last LP's values, or the integer solve's when one ran.
